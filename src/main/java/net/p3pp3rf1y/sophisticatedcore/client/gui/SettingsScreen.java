@@ -182,6 +182,10 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 		settingsTabControl.renderTooltip(this, guiGraphics, mouseX, mouseY);
 		templatePersistanceControl.renderTooltip(this, guiGraphics, mouseX, mouseY);
 		renderTooltip(guiGraphics, mouseX, mouseY);
+		if (GuiHelper.DEBUG_RENDER_EXCLUSION_AREAS) {
+			GuiHelper.renderDebugExclusionArea(guiGraphics, new Rect2i(leftPos, topPos, imageWidth, imageHeight), 0xFFFFFFFF);
+			getExtendedControlsRectangles().forEach(area -> GuiHelper.renderDebugExclusionArea(guiGraphics, area, 0xFFFF40FF));
+		}
 	}
 
 	@Override
