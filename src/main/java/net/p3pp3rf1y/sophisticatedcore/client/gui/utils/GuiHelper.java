@@ -47,6 +47,8 @@ import java.util.stream.Stream;
 
 @SuppressWarnings("PMD.UnnecessaryImport")
 public class GuiHelper {
+	// Temporary recipe viewer exclusion diagnostics, false hides all outlines.
+	public static final boolean DEBUG_RENDER_EXCLUSION_AREAS = false;
 	public static final ResourceLocation GUI_CONTROLS = SophisticatedCore.getRL("textures/gui/gui_controls.png");
 	public static final int GUI_CONTROLS_TEXTURE_WIDTH = 256;
 	public static final int GUI_CONTROLS_TEXTURE_HEIGHT = 256;
@@ -66,6 +68,24 @@ public class GuiHelper {
 	private static final Map<Integer, TextureBlitData> SLOTS_BACKGROUNDS = new HashMap<>();
 
 	private GuiHelper() {
+	}
+
+	public static void renderDebugExclusionArea(GuiGraphics guiGraphics, Rect2i area, int color) {
+		if (!DEBUG_RENDER_EXCLUSION_AREAS || area.getWidth() <= 0 || area.getHeight() <= 0) {
+			return;
+		}
+		int left = area.getX();
+		int top = area.getY();
+		int right = left + area.getWidth();
+		int bottom = top + area.getHeight();
+		PoseStack pose = guiGraphics.pose();
+		pose.pushPose();
+		pose.translate(0, 0, 1000);
+		guiGraphics.fill(left, top, right, top + 1, color);
+		guiGraphics.fill(left, bottom - 1, right, bottom, color);
+		guiGraphics.fill(left, top, left + 1, bottom, color);
+		guiGraphics.fill(right - 1, top, right, bottom, color);
+		pose.popPose();
 	}
 
 	public static void renderItemInGUI(GuiGraphics guiGraphics, Minecraft minecraft, ItemStack stack, int xPosition, int yPosition) {
