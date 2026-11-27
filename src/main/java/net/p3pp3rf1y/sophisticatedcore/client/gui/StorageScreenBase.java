@@ -69,6 +69,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private static final int UPGRADE_TOP_HEIGHT = 7;
 	private static final int UPGRADE_SLOT_HEIGHT = 16;
 	private static final int UPGRADE_BOTTOM_HEIGHT = 6;
+	private static final int UPGRADE_BACKGROUND_WIDTH = 26;
 	private static final int TITLE_CONTROL_PADDING = 2;
 	public static final int UPGRADE_INVENTORY_OFFSET = 21;
 	public static final int DISABLED_SLOT_X_POS = -2000;
@@ -628,6 +629,17 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		if (modalOverlay != null) {
 			extractModalOverlay(guiGraphics, mouseX, mouseY, partialTicks);
 		}
+		renderDebugExclusionAreas(guiGraphics);
+	}
+
+	protected void renderDebugExclusionAreas(GuiGraphicsExtractor guiGraphics) {
+		if (!GuiHelper.DEBUG_RENDER_EXCLUSION_AREAS) {
+			return;
+		}
+		GuiHelper.renderDebugExclusionArea(guiGraphics, new Rect2i(leftPos, topPos, imageWidth, imageHeight), 0xFFFFFFFF);
+		getUpgradeSlotsRectangle().ifPresent(area -> GuiHelper.renderDebugExclusionArea(guiGraphics, area, 0xFFFF4040));
+		getUpgradeSettingsControl().getTabRectangles().forEach(area -> GuiHelper.renderDebugExclusionArea(guiGraphics, area, 0xFFFFFF00));
+		getSortButtonsRectangle().ifPresent(area -> GuiHelper.renderDebugExclusionArea(guiGraphics, area, 0xFF40FF40));
 	}
 
 	private void extractModalOverlay(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
@@ -1015,11 +1027,11 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 
 		int heightWithoutBottom = getUpgradeHeightWithoutBottom();
 
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos, 0, 0, 26, 4, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos + 4, 0, 4, 25, heightWithoutBottom - 4, 256,
-				256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos + heightWithoutBottom, 0, 198, 25,
-				UPGRADE_BOTTOM_HEIGHT, 256, 256);
+		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos, 0, 0, UPGRADE_BACKGROUND_WIDTH, 4, 256, 256);
+		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos + 4, 0, 4, UPGRADE_BACKGROUND_WIDTH - 1,
+				heightWithoutBottom - 4, 256, 256);
+		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, leftPos - UPGRADE_INVENTORY_OFFSET, topPos + heightWithoutBottom, 0, 198,
+				UPGRADE_BACKGROUND_WIDTH - 1, UPGRADE_BOTTOM_HEIGHT, 256, 256);
 
 		boolean previousHasSwitch = false;
 		for (int slot = 0; slot < numberOfUpgradeSlots; slot++) {
@@ -1356,10 +1368,12 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	public Optional<Rect2i> getUpgradeSlotsRectangle() {
-		return numberOfUpgradeSlots == 0
-				? Optional.empty()
-				: GuiHelper.getPositiveRectangle(leftPos - UPGRADE_INVENTORY_OFFSET - (!upgradeSwitches.isEmpty() ? 4 : 0), topPos,
-						UPGRADE_INVENTORY_OFFSET + 4, getUpgradeHeight());
+		if (numberOfUpgradeSlots == 0) {
+			return Optional.empty();
+		}
+		int switchWidth = upgradeSwitches.isEmpty() ? 0 : 4;
+		return GuiHelper.getPositiveRectangle(leftPos - UPGRADE_INVENTORY_OFFSET - switchWidth, topPos, UPGRADE_INVENTORY_OFFSET + switchWidth,
+				getUpgradeHeightWithoutBottom() + UPGRADE_BOTTOM_HEIGHT);
 	}
 
 	private void extractStackCount(GuiGraphicsExtractor guiGraphics, String count, int x, int y) {

@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class GuiHelper {
+	// Temporary recipe viewer exclusion diagnostics, false hides all outlines.
+	public static final boolean DEBUG_RENDER_EXCLUSION_AREAS = false;
 	public static final Identifier GUI_CONTROLS = SophisticatedCore.getIdentifier("textures/gui/gui_controls.png");
 	public static final int GUI_CONTROLS_TEXTURE_WIDTH = 256;
 	public static final int GUI_CONTROLS_TEXTURE_HEIGHT = 256;
@@ -47,6 +49,21 @@ public class GuiHelper {
 	private static final Map<Integer, TextureBlitData> SLOTS_BACKGROUNDS = new HashMap<>();
 
 	private GuiHelper() {
+	}
+
+	public static void renderDebugExclusionArea(GuiGraphicsExtractor guiGraphics, Rect2i area, int color) {
+		if (!DEBUG_RENDER_EXCLUSION_AREAS || area.getWidth() <= 0 || area.getHeight() <= 0) {
+			return;
+		}
+		int left = area.getX();
+		int top = area.getY();
+		int right = left + area.getWidth();
+		int bottom = top + area.getHeight();
+		guiGraphics.nextStratum();
+		guiGraphics.fill(left, top, right, top + 1, color);
+		guiGraphics.fill(left, bottom - 1, right, bottom, color);
+		guiGraphics.fill(left, top, left + 1, bottom, color);
+		guiGraphics.fill(right - 1, top, right, bottom, color);
 	}
 
 	public static void renderItemInGUI(GuiGraphicsExtractor guiGraphics, Minecraft minecraft, ItemStack stack, int xPosition, int yPosition) {
