@@ -6,9 +6,11 @@ import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.recipe.handler.StandardRecipeHandler;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.platform.EmiClient;
 import dev.emi.emi.registry.EmiRecipeFiller;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -91,16 +93,19 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 
 	@Override
 	public boolean supportsRecipe(EmiRecipe recipe) {
-		return VanillaEmiRecipeCategories.CRAFTING.equals(recipe.getCategory()) && recipe.supportsRecipeTree();
+		return VanillaEmiRecipeCategories.CRAFTING.equals(recipe.getCategory())
+				&& (recipe.supportsRecipeTree() || recipe instanceof CraftingSpecEmiRecipe craftingSpec && craftingSpec.hasCorrelatedVariants());
 	}
 
 	@Override
 	public boolean canCraft(EmiRecipe recipe, EmiCraftContext<C> context) {
-		return context.getScreenHandler().getOpenOrFirstCraftingContainer(recipeType).isPresent() && StandardRecipeHandler.super.canCraft(recipe, context);
+		return context.getScreenHandler().getOpenOrFirstCraftingContainer(recipeType).isPresent()
+				&& StandardRecipeHandler.super.canCraft(getTransferRecipe(recipe), context);
 	}
 
 	@Override
 	public boolean craft(EmiRecipe recipe, EmiCraftContext<C> context) {
+		recipe = getTransferRecipe(recipe);
 		// We only need a stack of 1 here as the maxTransfer will be handled server side differently
 		List<ItemStack> stacks = EmiRecipeFiller.getStacks(this, recipe, context.getScreen(), 1);
 		if (stacks != null) {
@@ -144,4 +149,14 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 		return false;
 	}
 
+	@Override
+	public void render(EmiRecipe recipe, EmiCraftContext<C> context, List<Widget> widgets, GuiGraphics draw) {
+		StandardRecipeHandler.super.render(getTransferRecipe(recipe), context, widgets, draw);
+	}
+
+	private static EmiRecipe getTransferRecipe(EmiRecipe recipe) {
+		return recipe instanceof CraftingSpecEmiRecipe craftingSpec && craftingSpec.hasCorrelatedVariants()
+				? craftingSpec.getDisplayedTransferRecipe()
+				: recipe;
+	}
 }

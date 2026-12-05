@@ -72,9 +72,9 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	@Override
 	public List<CraftingRecipe> getAllRecipes() {
 		IRecipeViewerDisplayCatalog catalog = catalogSupplier.get();
-		List<CraftingRecipe> recipes = new ArrayList<>(
-				catalog.getGlobalCraftingDisplays().stream().filter(view -> !(view.spec().focusBehavior() instanceof IGroupedOutputFocusBehavior))
-						.filter(view -> view.spec().replacedRecipeIds().isEmpty()).map(view -> view.spec().recipe(view.variants())).toList());
+		List<CraftingRecipe> recipes = new ArrayList<>(catalog.getGlobalCraftingDisplays().stream()
+				.filter(view -> !(view.spec().focusBehavior() instanceof IGroupedOutputFocusBehavior)).filter(view -> !view.spec().hasCorrelatedVariants())
+				.filter(view -> view.spec().replacedRecipeIds().isEmpty()).map(view -> view.spec().recipe(view.variants())).toList());
 		catalog.getCraftingSpecs().stream().filter(spec -> spec.focusBehavior() instanceof IGroupedOutputFocusBehavior)
 				.filter(spec -> !spec.getGlobalDisplays().isEmpty()).map(CraftingDisplayCatalogRecipeManagerPlugin::globalDisplaysRecipe).forEach(recipes::add);
 		return distinctRecipes(recipes);
@@ -93,7 +93,8 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	}
 
 	private static List<CraftingRecipe> getGlobalRecipes(IRecipeViewerDisplayCatalog catalog) {
-		return catalog.getGlobalCraftingDisplays().stream().map(view -> view.spec().recipe(view.variants())).toList();
+		return catalog.getGlobalCraftingDisplays().stream().filter(view -> !view.spec().hasCorrelatedVariants())
+				.map(view -> view.spec().recipe(view.variants())).toList();
 	}
 
 	private static boolean isDuplicateFocusedSourceRecipe(CraftingDisplayView view, CraftingDisplayVariant variant, ItemStack focusedInput,

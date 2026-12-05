@@ -61,10 +61,14 @@ public abstract class RenderInfo {
 	}
 
 	public void setUpgradeItems(List<ItemStack> upgradeItems) {
+		setUpgradeItems(upgradeItems, false);
+	}
+
+	protected void setUpgradeItems(List<ItemStack> upgradeItems, boolean notifyRenderChange) {
 		this.upgradeItems.clear();
 		this.upgradeItems.addAll(upgradeItems);
 		serializeUpgradeItems();
-		save();
+		save(notifyRenderChange);
 	}
 
 	private void serializeUpgradeItems() {

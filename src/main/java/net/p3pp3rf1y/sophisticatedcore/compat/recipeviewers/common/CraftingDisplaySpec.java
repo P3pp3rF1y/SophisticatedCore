@@ -68,6 +68,18 @@ public record CraftingDisplaySpec(ResourceLocation id, boolean shapeless, int wi
 		return replacedRecipeIds.contains(recipe.getId());
 	}
 
+	public boolean hasCorrelatedVariants() {
+		return focusBehavior == CorrelatedCraftingFocusBehavior.INSTANCE;
+	}
+
+	public ResourceLocation transferRecipeId() {
+		return hasCorrelatedVariants() && replacedRecipeIds.size() == 1 ? replacedRecipeIds.iterator().next() : id;
+	}
+
+	public ResourceLocation transferRecipeId(CraftingDisplayVariant variant) {
+		return variant.recipeId().orElseGet(this::transferRecipeId);
+	}
+
 	public CraftingRecipe recipe(CraftingDisplayVariant variant) {
 		return recipe(List.of(variant));
 	}

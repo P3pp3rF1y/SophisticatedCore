@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei;
 
+import mezz.jei.api.recipe.category.extensions.IExtendableRecipeCategory;
 import mezz.jei.api.registration.IVanillaCategoryExtensionRegistration;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -7,11 +8,13 @@ import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDispl
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerCraftingSpecRecipe;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayCatalog;
 
+import java.lang.ref.WeakReference;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public class JeiCraftingSpecExtensionRegistrar {
-	private static boolean specRecipeExtensionsRegistered = false;
+	private static WeakReference<IExtendableRecipeCategory<?, ?>> registeredCategory = new WeakReference<>(null);
 
 	private JeiCraftingSpecExtensionRegistrar() {
 	}
@@ -25,25 +28,26 @@ public class JeiCraftingSpecExtensionRegistrar {
 
 	private static synchronized void registerSpecRecipeExtensions(IVanillaCategoryExtensionRegistration registration,
 			Supplier<IRecipeViewerDisplayCatalog> catalogSupplier) {
-		if (specRecipeExtensionsRegistered) {
+		if (registeredCategory.get() == registration.getCraftingCategory()) {
 			return;
 		}
 
 		registerCraftingSpecExtension(registration, CraftingDisplaySpec.SpecShapedRecipe.class, catalogSupplier, stack -> true);
 		registerCraftingSpecExtension(registration, CraftingDisplaySpec.SpecShapelessRecipe.class, catalogSupplier, stack -> true);
-		specRecipeExtensionsRegistered = true;
+		registeredCategory = new WeakReference<>(registration.getCraftingCategory());
 	}
 
 	private static <R extends CraftingRecipe> void registerCraftingSpecExtension(IVanillaCategoryExtensionRegistration registration, Class<R> recipeClass,
 			Supplier<IRecipeViewerDisplayCatalog> catalogSupplier, Predicate<ItemStack> focusedStackPredicate) {
-		registration.getCraftingCategory().addCategoryExtension(recipeClass,
-				recipe -> new CraftingSpecCategoryExtension<>(recipe, rawRecipe -> getCraftingSpec(catalogSupplier.get(), rawRecipe), focusedStackPredicate));
+		registration.getCraftingCategory().addCategoryExtension(recipeClass, recipe -> getCraftingSpec(catalogSupplier.get(), recipe).isPresent(),
+				recipe -> new CraftingSpecCategoryExtension<>(recipe, rawRecipe -> getCraftingSpec(catalogSupplier.get(), rawRecipe).orElseThrow(),
+						focusedStackPredicate));
 	}
 
-	private static CraftingDisplaySpec getCraftingSpec(IRecipeViewerDisplayCatalog catalog, CraftingRecipe recipe) {
+	private static Optional<CraftingDisplaySpec> getCraftingSpec(IRecipeViewerDisplayCatalog catalog, CraftingRecipe recipe) {
 		if (recipe instanceof IRecipeViewerCraftingSpecRecipe specRecipe) {
-			return specRecipe.spec();
+			return Optional.of(specRecipe.spec());
 		}
-		return catalog.getCraftingDisplaySpecReplacing(recipe).orElseThrow();
+		return catalog.getCraftingDisplaySpecReplacing(recipe);
 	}
 }
