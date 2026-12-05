@@ -203,6 +203,7 @@ dependencies {
         }
     }
     compileOnly "mezz.jei:jei-${jei_mc_version}:${jei_version}"
+    testImplementation "mezz.jei:jei-${jei_mc_version}:${jei_version}"
     if (!isClientDataRun) {
         localRuntime "mezz.jei:jei-${jei_mc_version}:${jei_version}"
     }

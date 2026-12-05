@@ -14,6 +14,7 @@ import mezz.jei.common.util.StringUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
@@ -70,7 +71,7 @@ public abstract class JeiCraftingContainerRecipeTransferHandlerBase<C extends St
 		if (!validateTransferInfo(container, craftingSlots, inventorySlots)) {
 			return handlerHelper.createInternalError();
 		}
-		List<IRecipeSlotView> inputItemSlotViews = recipeSlots.getSlotViews(RecipeIngredientRole.INPUT);
+		List<IRecipeSlotView> inputItemSlotViews = CorrelatedCraftingJeiTransfer.getDisplayedInputs(recipeSlots).getSlotViews(RecipeIngredientRole.INPUT);
 		if (!validateRecipeView(container, craftingSlots, inputItemSlotViews)) {
 			return handlerHelper.createInternalError();
 		}
@@ -113,7 +114,8 @@ public abstract class JeiCraftingContainerRecipeTransferHandlerBase<C extends St
 			}
 			Identifier recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
 			if (recipeTypeId != null) {
-				JeiTransferRecipePayload packet = new JeiTransferRecipePayload(recipe.id(), recipeTypeId, toSlotTransfers(transferOperations.results),
+				ResourceKey<Recipe<?>> recipeId = CorrelatedCraftingJeiTransfer.getTransferRecipeId(recipe, inputItemSlotViews);
+				JeiTransferRecipePayload packet = new JeiTransferRecipePayload(recipeId, recipeTypeId, toSlotTransfers(transferOperations.results),
 						craftingSlotIndexes, inventorySlotIndexes, maxTransfer);
 				ClientPacketDistributor.sendToServer(packet);
 			}

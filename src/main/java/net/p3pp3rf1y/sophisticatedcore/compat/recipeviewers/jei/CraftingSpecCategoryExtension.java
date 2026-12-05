@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei;
 
+import com.mojang.datafixers.util.Pair;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.ingredient.ICraftingGridHelper;
@@ -23,27 +24,39 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements ICraftingCategoryExtension<R> {
-	private final Function<RecipeHolder<R>, CraftingDisplaySpec> specFactory;
+	private static final String CORRELATED_INPUT_PREFIX = "sophisticatedcore.correlated_input.";
+	private final Function<RecipeHolder<R>, Optional<CraftingDisplaySpec>> specFactory;
 	private final Predicate<ItemStack> focusedStackPredicate;
 
-	public CraftingSpecCategoryExtension(Function<RecipeHolder<R>, CraftingDisplaySpec> specFactory, Predicate<ItemStack> focusedStackPredicate) {
+	public CraftingSpecCategoryExtension(Function<RecipeHolder<R>, Optional<CraftingDisplaySpec>> specFactory, Predicate<ItemStack> focusedStackPredicate) {
 		this.specFactory = specFactory;
 		this.focusedStackPredicate = focusedStackPredicate;
 	}
 
 	@Override
 	public List<SlotDisplay> getIngredients(RecipeHolder<R> recipeHolder) {
-		CraftingDisplaySpec spec = specFactory.apply(recipeHolder);
+		CraftingDisplaySpec spec = specFactory.apply(recipeHolder).orElseThrow();
 		return spec.baseIngredients().stream().map(ingredient -> (SlotDisplay) ingredient.display()).toList();
 	}
 
+	@Override
 	public void setRecipe(RecipeHolder<R> recipeHolder, IRecipeLayoutBuilder builder, ICraftingGridHelper craftingGridHelper, IFocusGroup focuses) {
-		CraftingDisplaySpec spec = specFactory.apply(recipeHolder);
-		List<CraftingDisplayVariant> variants = recipeHolder.value() instanceof IRecipeViewerCraftingSpecRecipe specRecipe
-				? specRecipe.variants()
-				: narrowToFocus(spec, focuses);
+		CraftingDisplaySpec spec = specFactory.apply(recipeHolder).orElseThrow();
+		List<CraftingDisplayVariant> variants = getVariants(recipeHolder, spec, focuses);
 		List<List<ItemStack>> inputStacks = spec.getInputSlots(variants);
 		List<ItemStack> outputStacks = spec.getOutputStacks(variants);
+		if (spec.hasCorrelatedVariants()) {
+			if (spec.shapeless()) {
+				builder.setShapeless();
+			}
+			List<Pair<String, List<ItemStack>>> namedInputs = new ArrayList<>(inputStacks.size());
+			for (int index = 0; index < inputStacks.size(); index++) {
+				namedInputs.add(Pair.of(CORRELATED_INPUT_PREFIX + index, inputStacks.get(index)));
+			}
+			craftingGridHelper.createAndSetNamedInputs(builder, namedInputs, spec.width(), spec.height());
+			craftingGridHelper.createAndSetOutputs(builder, outputStacks);
+			return;
+		}
 		List<IRecipeSlotBuilder> inputSlots = craftingGridHelper.createAndSetInputs(builder, inputStacks, spec.width(), spec.height());
 		IRecipeSlotBuilder outputSlot = craftingGridHelper.createAndSetOutputs(builder, outputStacks);
 		if (spec.focusBehavior() instanceof SourceResultFocusBehavior sourceResultFocusBehavior
@@ -56,13 +69,28 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 	}
 
 	@Override
+	public boolean isHandled(RecipeHolder<R> recipeHolder) {
+		return specFactory.apply(recipeHolder).isPresent();
+	}
+
+	@Override
 	public void onDisplayedIngredientsUpdate(RecipeHolder<R> recipeHolder, List<IRecipeSlotDrawable> recipeSlots, IFocusGroup focuses) {
 		recipeSlots.forEach(IRecipeSlotDrawable::clearDisplayOverrides);
 
-		CraftingDisplaySpec spec = specFactory.apply(recipeHolder);
-		List<CraftingDisplayVariant> variants = recipeHolder.value() instanceof IRecipeViewerCraftingSpecRecipe specRecipe
-				? specRecipe.variants()
-				: narrowToFocus(spec, focuses);
+		CraftingDisplaySpec spec = specFactory.apply(recipeHolder).orElseThrow();
+		List<CraftingDisplayVariant> variants = getVariants(recipeHolder, spec, focuses);
+		if (spec.hasCorrelatedVariants()) {
+			List<List<ItemStack>> inputs = spec.getInputSlots(variants);
+			for (IRecipeSlotDrawable slot : recipeSlots) {
+				if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
+					slot.createDisplayOverrides().addItemStacks(spec.getOutputStacks(variants));
+				} else {
+					slot.getSlotName().filter(CraftingSpecCategoryExtension::isCorrelatedInput)
+							.ifPresent(name -> slot.createDisplayOverrides().addItemStacks(inputs.get(getCorrelatedInputIndex(name))));
+				}
+			}
+			return;
+		}
 		List<List<ItemStack>> inputStacks = gridInputStacks(spec, variants);
 		List<IRecipeSlotDrawable> inputSlots = recipeSlots.stream().filter(slot -> slot.getRole() == RecipeIngredientRole.INPUT).toList();
 		for (int i = 0; i < Math.min(inputStacks.size(), inputSlots.size()); i++) {
@@ -80,12 +108,38 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 
 	@Override
 	public int getWidth(RecipeHolder<R> recipeHolder) {
-		return specFactory.apply(recipeHolder).width();
+		return specFactory.apply(recipeHolder).orElseThrow().width();
 	}
 
 	@Override
 	public int getHeight(RecipeHolder<R> recipeHolder) {
-		return specFactory.apply(recipeHolder).height();
+		return specFactory.apply(recipeHolder).orElseThrow().height();
+	}
+
+	private List<CraftingDisplayVariant> getVariants(RecipeHolder<R> recipeHolder, CraftingDisplaySpec spec, IFocusGroup focuses) {
+		if (spec.hasCorrelatedVariants()) {
+			List<CraftingDisplayVariant> variants = recipeHolder.value() instanceof IRecipeViewerCraftingSpecRecipe specRecipe
+					? specRecipe.variants()
+					: spec.getGlobalDisplays();
+			List<ItemStack> outputs = focuses.getItemStackFocuses(RecipeIngredientRole.OUTPUT).map(focus -> focus.getTypedValue().getIngredient()).toList();
+			List<ItemStack> inputs = focuses.getItemStackFocuses(RecipeIngredientRole.INPUT).map(focus -> focus.getTypedValue().getIngredient()).toList();
+			List<CraftingDisplayVariant> narrowed = variants.stream().filter(variant -> matchesFocus(variant.outputs(), outputs))
+					.filter(variant -> matchesFocus(variant.inputs(), inputs)).toList();
+			return narrowed.isEmpty() ? variants : narrowed;
+		}
+		return recipeHolder.value() instanceof IRecipeViewerCraftingSpecRecipe specRecipe ? specRecipe.variants() : narrowToFocus(spec, focuses);
+	}
+
+	private static boolean matchesFocus(List<ItemStack> stacks, List<ItemStack> focuses) {
+		return focuses.isEmpty() || focuses.stream().anyMatch(focus -> stacks.stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, focus)));
+	}
+
+	static boolean isCorrelatedInput(String name) {
+		return name.startsWith(CORRELATED_INPUT_PREFIX);
+	}
+
+	static int getCorrelatedInputIndex(String name) {
+		return Integer.parseInt(name.substring(CORRELATED_INPUT_PREFIX.length()));
 	}
 
 	private List<CraftingDisplayVariant> narrowToFocus(CraftingDisplaySpec spec, IFocusGroup focuses) {

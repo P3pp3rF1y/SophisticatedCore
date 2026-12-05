@@ -117,7 +117,7 @@ public class RecipeViewerDisplayCatalog implements IRecipeViewerDisplayCatalog {
 
 	private static List<CraftingDisplayVariant> getUsagesFor(CraftingDisplaySpec spec, ItemStack focusedInput) {
 		List<CraftingDisplayVariant> usages = spec.getUsagesFor(focusedInput);
-		if (!usages.isEmpty()) {
+		if (!usages.isEmpty() || spec.hasCorrelatedVariants()) {
 			return usages;
 		}
 		if (spec.focusBehavior() instanceof SourceResultFocusBehavior sourceResultFocusBehavior

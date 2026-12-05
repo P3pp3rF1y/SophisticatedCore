@@ -125,8 +125,11 @@ public class ReiCraftingContainerTransferHandler<C extends StorageContainerMenuB
 
 			List<Integer> inventorySlotIds = inventorySlots.stream().map(ReiSlotAccessor.class::cast).map(ReiSlotAccessor::getIndex).toList();
 
-			ClientPacketDistributor.sendToServer(new ReiTransferRecipePayload(context.getDisplay().getDisplayLocation().get(), recipeTypeId, save(inputs),
-					inputSlotIds, inventorySlotIds, context.isStackedCrafting()));
+			Identifier recipeId = context.getDisplay() instanceof CraftingSpecReiDisplay specDisplay && specDisplay.hasCorrelatedVariants()
+					? specDisplay.getTransferRecipeId()
+					: context.getDisplay().getDisplayLocation().get();
+			ClientPacketDistributor.sendToServer(
+					new ReiTransferRecipePayload(recipeId, recipeTypeId, save(inputs), inputSlotIds, inventorySlotIds, context.isStackedCrafting()));
 		}
 		return Result.createSuccessful();
 	}
