@@ -1,15 +1,20 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.emi;
 
 import dev.emi.emi.api.recipe.BasicEmiRecipe;
+import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.render.EmiTexture;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplayVariant;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplayView;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IGroupedOutputFocusBehavior;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SourceResultFocusBehavior;
 
 import java.util.ArrayList;
@@ -22,21 +27,71 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 	private final List<CraftingDisplayVariant> variants;
 	private final List<EmiIngredient> gridInputs;
 	private final int sourceInputIndex;
+	private List<EmiCraftingRecipe> transferVariants = List.of();
+	private int displayedVariant;
 
 	// EMI lacks the dynamic focused lookup hooks used by JEI/REI, so focus-only
 	// variants are registered statically and constrained through input/output indexing.
 	public static List<CraftingSpecEmiRecipe> ofGroupedUsageAndFocusedRecipes(CraftingDisplaySpec spec) {
 		List<CraftingDisplayVariant> variants = spec.getAllDisplays();
+		if (variants.isEmpty()) {
+			return List.of();
+		}
+		if (spec.hasCorrelatedVariants()) {
+			return correlatedRecipes(spec, variants);
+		}
+		List<CraftingDisplayVariant> globalVariants = spec.getGlobalDisplays();
+		boolean groupGlobalOutputs = spec.focusBehavior() instanceof IGroupedOutputFocusBehavior;
 		int sourceInputIndex = getSourceInputIndex(spec);
 		List<CraftingSpecEmiRecipe> recipes = new ArrayList<>(sourceInputIndex >= 0 ? variants.size() * 2 + 1 : variants.size() + 1);
 		recipes.add(new CraftingSpecEmiRecipe(spec, variants, "", inputIndex -> inputIndex != sourceInputIndex, false));
+		if (groupGlobalOutputs && !globalVariants.isEmpty()) {
+			recipes.add(new CraftingSpecEmiRecipe(spec, globalVariants, "/outputs", inputIndex -> false, true));
+		}
 		for (int variantIndex = 0; variantIndex < variants.size(); variantIndex++) {
 			if (sourceInputIndex >= 0) {
-				recipes.add(new CraftingSpecEmiRecipe(spec, List.of(variants.get(variantIndex)), "/source/" + variantIndex, inputIndex -> inputIndex == sourceInputIndex, false));
+				recipes.add(new CraftingSpecEmiRecipe(spec, List.of(variants.get(variantIndex)), "/source/" + variantIndex,
+						inputIndex -> inputIndex == sourceInputIndex, false));
 			}
-			recipes.add(new CraftingSpecEmiRecipe(spec, List.of(variants.get(variantIndex)), "/" + variantIndex, inputIndex -> false, true));
+			if (!groupGlobalOutputs || !globalVariants.contains(variants.get(variantIndex))) {
+				recipes.add(new CraftingSpecEmiRecipe(spec, List.of(variants.get(variantIndex)), "/" + variantIndex, inputIndex -> false, true));
+			}
 		}
 		return recipes;
+	}
+
+	private static List<CraftingSpecEmiRecipe> correlatedRecipes(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants) {
+		List<ItemStack> outputs = distinctStacks(variants.stream().map(CraftingDisplayVariant::firstOutput).toList());
+		CraftingSpecEmiRecipe unfiltered = new CraftingSpecEmiRecipe(spec, variants, "", slotIndex -> false, outputs.size() == 1);
+		List<CraftingSpecEmiRecipe> recipes = new ArrayList<>();
+		recipes.add(unfiltered);
+		for (ItemStack input : distinctStacks(variants.stream().flatMap(variant -> variant.inputs().stream()).toList())) {
+			List<CraftingDisplayVariant> focused = spec.getUsagesFor(input);
+			CraftingSpecEmiRecipe usage;
+			if (focused.equals(variants)) {
+				usage = unfiltered;
+			} else {
+				usage = new CraftingSpecEmiRecipe(spec, focused, "/input/" + recipes.size(), slotIndex -> false, false);
+				recipes.add(usage);
+			}
+			usage.inputs.add(EmiStack.of(input));
+		}
+		if (outputs.size() > 1) {
+			for (int i = 0; i < outputs.size(); i++) {
+				recipes.add(new CraftingSpecEmiRecipe(spec, spec.getRecipesFor(outputs.get(i)), "/output/" + i, slotIndex -> false, true));
+			}
+		}
+		return recipes;
+	}
+
+	private static List<ItemStack> distinctStacks(List<ItemStack> stacks) {
+		List<ItemStack> distinct = new ArrayList<>();
+		for (ItemStack stack : stacks) {
+			if (!stack.isEmpty() && distinct.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, stack))) {
+				distinct.add(stack);
+			}
+		}
+		return distinct;
 	}
 
 	public static List<CraftingSpecEmiRecipe> of(CraftingDisplayView view) {
@@ -64,11 +119,13 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 		this(spec, variants, variantIndex, inputIndex -> true, true);
 	}
 
-	private CraftingSpecEmiRecipe(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants, int variantIndex, IntPredicate inputIndexFilter, boolean indexOutputs) {
+	private CraftingSpecEmiRecipe(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants, int variantIndex, IntPredicate inputIndexFilter,
+			boolean indexOutputs) {
 		this(spec, variants, variantIndex >= 0 ? "/" + variantIndex : "", inputIndexFilter, indexOutputs);
 	}
 
-	private CraftingSpecEmiRecipe(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants, String idSuffix, IntPredicate inputIndexFilter, boolean indexOutputs) {
+	private CraftingSpecEmiRecipe(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants, String idSuffix, IntPredicate inputIndexFilter,
+			boolean indexOutputs) {
 		super(VanillaEmiRecipeCategories.CRAFTING, spec.id().withPath(path -> (path.startsWith("/") ? path : "/" + path) + idSuffix), 118, 54);
 		this.spec = spec;
 		this.variants = variants;
@@ -81,7 +138,8 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 			}
 		}
 		if (indexOutputs) {
-			outputs.addAll(spec.getOutputStacks(variants).stream().map(EmiStack::of).toList());
+			List<ItemStack> displayOutputs = spec.getOutputStacks(variants);
+			outputs.addAll((spec.hasCorrelatedVariants() ? distinctStacks(displayOutputs) : displayOutputs).stream().map(EmiStack::of).toList());
 		}
 	}
 
@@ -90,6 +148,10 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 		widgets.addTexture(EmiTexture.EMPTY_ARROW, 60, 18);
 		if (spec.shapeless()) {
 			widgets.addTexture(EmiTexture.SHAPELESS, 97, 0);
+		}
+		if (hasCorrelatedVariants()) {
+			addCorrelatedSlots(widgets);
+			return;
 		}
 		int sOff = 0;
 		if (!spec.shapeless()) {
@@ -114,6 +176,51 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 			}
 		}
 		widgets.addGeneratedSlot(random -> EmiStack.of(getVariant(random).firstOutput()), unique, 92, 14).large(true).recipeContext(this);
+	}
+
+	private void addCorrelatedSlots(WidgetHolder widgets) {
+		widgets.addDrawable(0, 0, 0, 0, (draw, mouseX, mouseY, delta) -> displayedVariant = Math.floorMod(Util.getMillis() / 1000, variants.size()));
+		for (int i = 0; i < 9; i++) {
+			int slot = i;
+			widgets.add(new SlotWidget(EmiStack.EMPTY, i % 3 * 18, i / 3 * 18) {
+				@Override
+				public EmiIngredient getStack() {
+					List<EmiIngredient> exactInputs = getDisplayedTransferRecipe().getInputs();
+					return slot < exactInputs.size() ? exactInputs.get(slot) : EmiStack.EMPTY;
+				}
+			});
+		}
+		widgets.add(new SlotWidget(EmiStack.EMPTY, 92, 14) {
+			@Override
+			public EmiIngredient getStack() {
+				return getDisplayedTransferRecipe().getOutputs().getFirst();
+			}
+		}).large(true).recipeContext(this);
+	}
+
+	boolean hasCorrelatedVariants() {
+		return spec.hasCorrelatedVariants();
+	}
+
+	EmiCraftingRecipe getDisplayedTransferRecipe() {
+		if (transferVariants.isEmpty()) {
+			transferVariants = variants.stream().map(variant -> EmiCraftingRecipeHandler.createTransferRecipe(spec.transferRecipeId(variant), spec.shapeless(),
+					spec.width(), variant.inputs().stream().map(List::of).toList(), variant.firstOutput())).toList();
+		}
+		return transferVariants.get(displayedVariant);
+	}
+
+	List<List<ItemStack>> getDisplayInputSlots() {
+		return spec.getInputSlots(variants);
+	}
+
+	List<List<ItemStack>> getDisplayOutputSlots() {
+		return spec.getOutputStacks(variants).stream().map(List::of).toList();
+	}
+
+	@Override
+	public boolean supportsRecipeTree() {
+		return !hasCorrelatedVariants();
 	}
 
 	@Override
@@ -141,8 +248,7 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 
 	private static List<EmiIngredient> getGridInputs(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants) {
 		return spec.getInputSlots(variants).stream()
-				.map(inputSlot -> inputSlot.isEmpty() ? EmiStack.EMPTY : EmiIngredient.of(inputSlot.stream().map(EmiStack::of).toList()))
-				.toList();
+				.map(inputSlot -> inputSlot.isEmpty() ? EmiStack.EMPTY : EmiIngredient.of(inputSlot.stream().map(EmiStack::of).toList())).toList();
 	}
 
 	private static int getSourceInputIndex(CraftingDisplaySpec spec) {

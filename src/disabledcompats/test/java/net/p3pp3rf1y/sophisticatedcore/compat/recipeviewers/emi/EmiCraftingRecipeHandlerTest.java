@@ -7,6 +7,9 @@ import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.stack.Comparison;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.DrawableWidget.DrawableWidgetConsumer;
+import dev.emi.emi.api.widget.SlotWidget;
+import dev.emi.emi.api.widget.WidgetHolder;
 import dev.emi.emi.registry.EmiComparisonDefaults;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.NonNullList;
@@ -14,6 +17,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.util.Util;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CorrelatedCraftingFocusBehavior;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplayVariant;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.GroupedCraftingRecipe;
@@ -29,17 +34,23 @@ import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SourceResultF
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -74,8 +85,8 @@ class EmiCraftingRecipeHandlerTest {
 
 	@Test
 	void addRecipeRetainsBaseMaterialsWhenVariantIsSparse() {
-		NonNullList<Ingredient> baseIngredients = NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.STRING), Ingredient.of(Items.STICK),
-				Ingredient.of(Items.DIRT), Ingredient.of(Items.COBBLESTONE));
+		NonNullList<Ingredient> baseIngredients = NonNullList.of(ClientRecipeHelper.emptyDisplayIngredient(), Ingredient.of(Items.STRING),
+				Ingredient.of(Items.STICK), Ingredient.of(Items.DIRT), Ingredient.of(Items.COBBLESTONE));
 		CraftingDisplaySpec spec = new CraftingDisplaySpec(Identifier.parse("test:base_materials"), false, 2, 2, baseIngredients,
 				List.of(new CraftingDisplayVariant(List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.DIAMOND)),
 						List.of(new ItemStack(Items.EMERALD)))),
@@ -90,6 +101,54 @@ class EmiCraftingRecipeHandlerTest {
 		assertTrue(canCraft);
 		assertTransferInputs(capturedTransferRecipe(context), List.of(Optional.of(Items.STRING), Optional.of(Items.STICK), Optional.empty(),
 				Optional.of(Items.DIRT), Optional.of(Items.DIAMOND), Optional.empty()));
+	}
+
+	@Test
+	void canCraftUsesTheSameCorrelatedVariantAsTheDisplayedSlots() {
+		Identifier redRecipeId = Identifier.parse("test:red_recipe");
+		Identifier blueRecipeId = Identifier.parse("test:blue_recipe");
+		NonNullList<Ingredient> ingredients = NonNullList.withSize(6, ClientRecipeHelper.emptyDisplayIngredient());
+		Ingredient wool = Ingredient.of(Items.RED_WOOL, Items.BLUE_WOOL);
+		ingredients.set(0, wool);
+		ingredients.set(1, wool);
+		ingredients.set(2, wool);
+		ingredients.set(4, Ingredient.of(Items.STICK));
+		List<CraftingDisplayVariant> variants = List.of(woolVariant(Items.RED_WOOL, Items.RED_BED, redRecipeId),
+				woolVariant(Items.BLUE_WOOL, Items.BLUE_BED, blueRecipeId));
+		CraftingDisplaySpec spec = new CraftingDisplaySpec(Identifier.parse("test:display_recipe"), false, 3, 2, ingredients, variants, variants,
+				Set.of(redRecipeId, blueRecipeId), CorrelatedCraftingFocusBehavior.INSTANCE);
+		CraftingSpecEmiRecipe recipe = CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec).getFirst();
+		EmiCraftingRecipeHandler handler = new EmiCraftingRecipeHandler();
+		handler.addRecipe(recipe);
+		EmiCraftContext<CraftingMenu> context = mockCraftContext();
+		WidgetHolder widgets = mock(WidgetHolder.class);
+		when(widgets.add(any(SlotWidget.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		recipe.addWidgets(widgets);
+		ArgumentCaptor<SlotWidget> slots = ArgumentCaptor.forClass(SlotWidget.class);
+		verify(widgets, times(10)).add(slots.capture());
+		ArgumentCaptor<DrawableWidgetConsumer> frame = ArgumentCaptor.forClass(DrawableWidgetConsumer.class);
+		verify(widgets).addDrawable(eq(0), eq(0), eq(0), eq(0), frame.capture());
+
+		try (MockedStatic<Util> time = mockStatic(Util.class)) {
+			time.when(Util::getMillis).thenReturn(1000L);
+			frame.getValue().render(null, 0, 0, 0);
+		}
+
+		assertFalse(recipe.supportsRecipeTree());
+		assertTrue(handler.canCraft(recipe, context));
+		EmiRecipe transferRecipe = capturedTransferRecipe(context);
+		assertEquals(blueRecipeId, transferRecipe.getId());
+		assertTransferInputs(transferRecipe, List.of(Optional.of(Items.BLUE_WOOL), Optional.of(Items.BLUE_WOOL), Optional.of(Items.BLUE_WOOL), Optional.empty(),
+				Optional.of(Items.STICK), Optional.empty()));
+		assertSame(transferRecipe.getInputs().getFirst(), slots.getAllValues().getFirst().getStack());
+		assertSame(transferRecipe.getOutputs().getFirst(), slots.getAllValues().getLast().getStack());
+		assertTrue(transferRecipe.getOutputs().getFirst().getItemStack().is(Items.BLUE_BED));
+	}
+
+	private static CraftingDisplayVariant woolVariant(Item woolItem, Item result, Identifier recipeId) {
+		ItemStack wool = new ItemStack(woolItem);
+		return new CraftingDisplayVariant(List.of(wool, wool, wool, ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY),
+				List.of(new ItemStack(result)), Optional.of(recipeId));
 	}
 
 	@Test
@@ -194,7 +253,7 @@ class EmiCraftingRecipeHandlerTest {
 	}
 
 	private static List<CraftingSpecEmiRecipe> craftingSpecRecipes() {
-		NonNullList<Ingredient> ingredients = NonNullList.withSize(9, Ingredient.EMPTY);
+		NonNullList<Ingredient> ingredients = NonNullList.withSize(9, ClientRecipeHelper.emptyDisplayIngredient());
 		ingredients.set(4, Ingredient.of(Items.STRING));
 		CraftingDisplaySpec spec = new CraftingDisplaySpec(Identifier.parse("test:crafting_spec"), false, 3, 3, ingredients,
 				List.of(new CraftingDisplayVariant(List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STRING),

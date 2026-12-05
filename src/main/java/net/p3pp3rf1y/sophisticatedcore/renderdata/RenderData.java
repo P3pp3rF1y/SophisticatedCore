@@ -203,6 +203,10 @@ public final class RenderData {
 		return upgradeItems.stream().map(template -> template.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY)).toList();
 	}
 
+	public List<Optional<ItemStackTemplate>> getUpgradeItemTemplates() {
+		return upgradeItems;
+	}
+
 	public Map<UpgradeClientDataType<?>, IUpgradeClientData> upgradeData() {
 		return upgradeData;
 	}
