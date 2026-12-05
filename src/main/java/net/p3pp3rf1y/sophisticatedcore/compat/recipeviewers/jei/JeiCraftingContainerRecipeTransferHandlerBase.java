@@ -71,7 +71,7 @@ public abstract class JeiCraftingContainerRecipeTransferHandlerBase<C extends St
 		if (!validateTransferInfo(container, craftingSlots, inventorySlots)) {
 			return handlerHelper.createInternalError();
 		}
-		List<IRecipeSlotView> inputItemSlotViews = recipeSlots.getSlotViews(RecipeIngredientRole.INPUT);
+		List<IRecipeSlotView> inputItemSlotViews = CorrelatedCraftingJeiTransfer.getDisplayedInputs(recipeSlots).getSlotViews(RecipeIngredientRole.INPUT);
 		if (!validateRecipeView(container, craftingSlots, inputItemSlotViews)) {
 			return handlerHelper.createInternalError();
 		}
@@ -114,7 +114,8 @@ public abstract class JeiCraftingContainerRecipeTransferHandlerBase<C extends St
 			}
 			ResourceLocation recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
 			if (recipeTypeId != null) {
-				JeiTransferRecipePayload packet = new JeiTransferRecipePayload(recipe.id(), recipeTypeId, toSlotTransfers(transferOperations.results),
+				ResourceLocation recipeId = CorrelatedCraftingJeiTransfer.getTransferRecipeId(recipe, inputItemSlotViews);
+				JeiTransferRecipePayload packet = new JeiTransferRecipePayload(recipeId, recipeTypeId, toSlotTransfers(transferOperations.results),
 						craftingSlotIndexes, inventorySlotIndexes, maxTransfer);
 				PacketDistributor.sendToServer(packet);
 			}

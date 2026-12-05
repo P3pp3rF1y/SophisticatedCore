@@ -70,8 +70,7 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 
 	@Override
 	public List<RecipeHolder<CraftingRecipe>> getAllRecipes() {
-		return distinctRecipes(
-				catalogSupplier.get().getGlobalCraftingDisplays().stream().flatMap(view -> view.variants().stream().map(view.spec()::recipeHolder)).toList());
+		return distinctRecipes(getGlobalRecipes(catalogSupplier.get()));
 	}
 
 	private static List<RecipeHolder<CraftingRecipe>> distinctRecipes(List<RecipeHolder<CraftingRecipe>> recipes) {
@@ -83,7 +82,8 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	}
 
 	private static List<RecipeHolder<CraftingRecipe>> getGlobalRecipes(IRecipeViewerDisplayCatalog catalog) {
-		return catalog.getGlobalCraftingDisplays().stream().flatMap(view -> view.variants().stream().map(view.spec()::recipeHolder)).toList();
+		return catalog.getGlobalCraftingDisplays().stream().filter(view -> !view.spec().hasCorrelatedVariants())
+				.flatMap(view -> view.variants().stream().map(view.spec()::recipeHolder)).toList();
 	}
 
 	private static Stream<RecipeHolder<CraftingRecipe>> recipeHoldersForInput(CraftingDisplayView view, ItemStack stack,

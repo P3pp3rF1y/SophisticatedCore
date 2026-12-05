@@ -9,6 +9,7 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Widget;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +26,10 @@ public class EmiCraftingRecipeHandler implements StandardRecipeHandler<CraftingM
 	private final Map<EmiRecipe, Supplier<EmiRecipe>> transferRecipes = new IdentityHashMap<>();
 
 	public void addRecipe(CraftingSpecEmiRecipe recipe) {
+		if (recipe.hasCorrelatedVariants()) {
+			transferRecipes.put(recipe, recipe::getDisplayedTransferRecipe);
+			return;
+		}
 		IRecipeViewerCraftingSpecRecipe backingRecipe = (IRecipeViewerCraftingSpecRecipe) recipe.getBackingRecipe().value();
 		addRecipe(recipe, backingRecipe.spec().shapeless(), backingRecipe.spec().width(), recipe.getDisplayInputSlots(),
 				recipe.getDisplayOutputSlots().getFirst().getFirst());
@@ -37,14 +42,18 @@ public class EmiCraftingRecipeHandler implements StandardRecipeHandler<CraftingM
 
 	public void addRecipe(EmiRecipe recipe, boolean shapeless, int width, List<List<ItemStack>> inputSlots, ItemStack output) {
 		// EMI's subtype comparisons are configured after recipe registration. Build this only when filling/rendering starts.
-		transferRecipes.put(recipe, Suppliers.memoize(() -> createTransferRecipe(recipe, shapeless, width, inputSlots, output)));
+		transferRecipes.put(recipe, Suppliers.memoize(() -> createTransferRecipe(recipe.getId(), shapeless, width, inputSlots, output)));
 	}
 
-	private static EmiRecipe createTransferRecipe(EmiRecipe recipe, boolean shapeless, int width, List<List<ItemStack>> inputSlots, ItemStack output) {
+	static EmiCraftingRecipe createTransferRecipe(ResourceLocation recipeId, boolean shapeless, int width, List<List<ItemStack>> inputSlots, ItemStack output) {
 		List<EmiIngredient> inputs = new ArrayList<>();
 		for (int i = 0; i < inputSlots.size(); i++) {
 			List<ItemStack> alternatives = inputSlots.get(i);
-			EmiIngredient ingredient = alternatives.isEmpty() ? EmiStack.EMPTY : EmiIngredient.of(alternatives.stream().map(EmiStack::of).toList());
+			EmiIngredient ingredient = switch (alternatives.size()) {
+				case 0 -> EmiStack.EMPTY;
+				case 1 -> EmiStack.of(alternatives.getFirst());
+				default -> EmiIngredient.of(alternatives.stream().map(EmiStack::of).toList());
+			};
 			if (!shapeless || !ingredient.isEmpty()) {
 				inputs.add(ingredient);
 			}
@@ -55,7 +64,7 @@ public class EmiCraftingRecipeHandler implements StandardRecipeHandler<CraftingM
 			}
 		}
 		// Lookup recipes keep their partial indexes; only filling sees this complete, unregistered grid.
-		return new EmiCraftingRecipe(inputs, EmiStack.of(output), recipe.getId(), shapeless);
+		return new EmiCraftingRecipe(inputs, EmiStack.of(output), recipeId, shapeless);
 	}
 
 	@Override
