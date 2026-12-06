@@ -27,21 +27,29 @@ import java.util.function.Supplier;
 public class CraftingSpecReiDisplayGenerator implements DynamicDisplayGenerator<Display> {
 	private final Supplier<IRecipeViewerDisplayCatalog> catalogSupplier;
 	private final Predicate<ItemStack> focusedStackPredicate;
+	private final Predicate<ItemStack> correlatedFocusPredicate;
 
 	public CraftingSpecReiDisplayGenerator(Supplier<IRecipeViewerDisplayCatalog> catalogSupplier, Predicate<ItemStack> focusedStackPredicate) {
+		this(catalogSupplier, focusedStackPredicate, focusedStackPredicate);
+	}
+
+	public CraftingSpecReiDisplayGenerator(Supplier<IRecipeViewerDisplayCatalog> catalogSupplier, Predicate<ItemStack> focusedStackPredicate,
+			Predicate<ItemStack> correlatedFocusPredicate) {
 		this.catalogSupplier = catalogSupplier;
 		this.focusedStackPredicate = focusedStackPredicate;
+		this.correlatedFocusPredicate = correlatedFocusPredicate;
 	}
 
 	@Override
 	public Optional<List<Display>> getRecipeFor(EntryStack<?> entry) {
-		if (!(entry.getValue() instanceof ItemStack stack) || !focusedStackPredicate.test(stack)) {
+		if (!(entry.getValue() instanceof ItemStack stack) || !acceptsFocus(stack)) {
 			return Optional.empty();
 		}
 
 		IRecipeViewerDisplayCatalog catalog = catalogSupplier.get();
-		List<Display> displays = new ArrayList<>(catalog.getCraftingRecipesFor(stack).stream().map(CraftingSpecReiDisplayGenerator::toDisplay).toList());
-		catalog.getCraftingRecipes().stream().filter(recipeHolder -> !catalog.replacesCraftingRecipe(recipeHolder))
+		List<Display> displays = new ArrayList<>(catalog.getCraftingRecipesFor(stack).stream().filter(view -> acceptsFocus(view, stack))
+				.map(CraftingSpecReiDisplayGenerator::toDisplay).toList());
+		catalog.getCraftingRecipes().stream().filter(recipeHolder -> focusedStackPredicate.test(stack) && !catalog.replacesCraftingRecipe(recipeHolder))
 				.filter(recipeHolder -> ItemStack.isSameItemSameComponents(ClientRecipeHelper.getResultItem(recipeHolder.value()), stack))
 				.map(CraftingSpecReiDisplayGenerator::toDisplay).forEach(displays::add);
 		return displays.isEmpty() ? Optional.empty() : Optional.of(displays);
@@ -49,17 +57,26 @@ public class CraftingSpecReiDisplayGenerator implements DynamicDisplayGenerator<
 
 	@Override
 	public Optional<List<Display>> getUsageFor(EntryStack<?> entry) {
-		if (!(entry.getValue() instanceof ItemStack stack) || !focusedStackPredicate.test(stack)) {
+		if (!(entry.getValue() instanceof ItemStack stack) || !acceptsFocus(stack)) {
 			return Optional.empty();
 		}
 
 		IRecipeViewerDisplayCatalog catalog = catalogSupplier.get();
-		List<Display> displays = new ArrayList<>(catalog.getCraftingUsagesFor(stack).stream().map(CraftingSpecReiDisplayGenerator::toDisplay).toList());
-		catalog.getCraftingRecipes().stream().filter(recipeHolder -> !catalog.replacesCraftingRecipe(recipeHolder))
+		List<Display> displays = new ArrayList<>(catalog.getCraftingUsagesFor(stack).stream().filter(view -> acceptsFocus(view, stack))
+				.map(CraftingSpecReiDisplayGenerator::toDisplay).toList());
+		catalog.getCraftingRecipes().stream().filter(recipeHolder -> focusedStackPredicate.test(stack) && !catalog.replacesCraftingRecipe(recipeHolder))
 				.filter(recipeHolder -> RecipeViewerRecipeHelper.getIngredients(recipeHolder.value()).stream()
 						.anyMatch(optionalIngredient -> optionalIngredient.map(ingredient -> ingredient.test(stack)).orElse(stack.isEmpty())))
 				.map(CraftingSpecReiDisplayGenerator::toDisplay).forEach(displays::add);
 		return displays.isEmpty() ? Optional.empty() : Optional.of(displays);
+	}
+
+	private boolean acceptsFocus(ItemStack stack) {
+		return focusedStackPredicate.test(stack) || correlatedFocusPredicate.test(stack);
+	}
+
+	private boolean acceptsFocus(CraftingDisplayView view, ItemStack stack) {
+		return (view.spec().hasCorrelatedVariants() ? correlatedFocusPredicate : focusedStackPredicate).test(stack);
 	}
 
 	@Override

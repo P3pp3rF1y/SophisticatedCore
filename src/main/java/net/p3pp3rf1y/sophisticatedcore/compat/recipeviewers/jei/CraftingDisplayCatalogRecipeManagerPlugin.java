@@ -81,10 +81,10 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	@Override
 	public List<RecipeHolder<CraftingRecipe>> getAllRecipes() {
 		IRecipeViewerDisplayCatalog catalog = catalogSupplier.get();
-		return distinctRecipes(
-				catalog.getGlobalCraftingDisplays().stream().filter(view -> !(view.spec().focusBehavior() instanceof IGroupedOutputFocusBehavior))
-						.filter(view -> !(view.spec().focusBehavior() instanceof SourceResultFocusBehavior))
-						.filter(view -> view.spec().replacedRecipeIds().isEmpty()).map(view -> view.spec().recipeHolder(view.variants())).toList());
+		return distinctRecipes(catalog.getGlobalCraftingDisplays().stream()
+				.filter(view -> !(view.spec().focusBehavior() instanceof IGroupedOutputFocusBehavior))
+				.filter(view -> !(view.spec().focusBehavior() instanceof SourceResultFocusBehavior)).filter(view -> !view.spec().hasCorrelatedVariants())
+				.filter(view -> view.spec().replacedRecipeIds().isEmpty()).map(view -> view.spec().recipeHolder(view.variants())).toList());
 	}
 
 	private static List<RecipeHolder<CraftingRecipe>> distinctRecipes(List<RecipeHolder<CraftingRecipe>> recipes) {
@@ -96,7 +96,8 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	}
 
 	private static List<RecipeHolder<CraftingRecipe>> getGlobalRecipes(IRecipeViewerDisplayCatalog catalog) {
-		return catalog.getGlobalCraftingDisplays().stream().flatMap(view -> view.variants().stream().map(view.spec()::recipeHolder)).toList();
+		return catalog.getGlobalCraftingDisplays().stream().filter(view -> !view.spec().hasCorrelatedVariants())
+				.flatMap(view -> view.variants().stream().map(view.spec()::recipeHolder)).toList();
 	}
 
 	private static Stream<RecipeHolder<CraftingRecipe>> recipeHoldersForInput(CraftingDisplayView view, ItemStack stack,
