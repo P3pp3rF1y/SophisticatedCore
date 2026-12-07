@@ -230,7 +230,7 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 
 	@Override
 	public boolean supportsRecipeTree() {
-		return !hasCorrelatedVariants();
+		return !hasCorrelatedVariants() && super.supportsRecipeTree();
 	}
 
 	@Override
