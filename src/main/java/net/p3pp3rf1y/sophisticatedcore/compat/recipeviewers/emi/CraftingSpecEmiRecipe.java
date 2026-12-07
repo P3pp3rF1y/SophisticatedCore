@@ -62,7 +62,17 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 
 	private static List<CraftingSpecEmiRecipe> correlatedRecipes(CraftingDisplaySpec spec, List<CraftingDisplayVariant> variants) {
 		List<ItemStack> outputs = distinctStacks(variants.stream().map(CraftingDisplayVariant::firstOutput).toList());
-		CraftingSpecEmiRecipe unfiltered = new CraftingSpecEmiRecipe(spec, variants, "", slotIndex -> false, outputs.size() == 1);
+		if (outputs.size() == 1) {
+			return List.of(new CraftingSpecEmiRecipe(spec, variants));
+		}
+		if (outputs.size() == variants.size()) {
+			List<CraftingSpecEmiRecipe> recipes = new ArrayList<>(variants.size());
+			for (int i = 0; i < variants.size(); i++) {
+				recipes.add(new CraftingSpecEmiRecipe(spec, List.of(variants.get(i)), "/output/" + i, slotIndex -> true, true));
+			}
+			return recipes;
+		}
+		CraftingSpecEmiRecipe unfiltered = new CraftingSpecEmiRecipe(spec, variants, "", slotIndex -> false, false);
 		List<CraftingSpecEmiRecipe> recipes = new ArrayList<>();
 		recipes.add(unfiltered);
 		for (ItemStack input : distinctStacks(variants.stream().flatMap(variant -> variant.inputs().stream()).toList())) {

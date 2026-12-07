@@ -103,7 +103,7 @@ class EmiCraftingRecipeHandlerTest {
 	}
 
 	@Test
-	void canCraftUsesTheSameCorrelatedVariantAsTheDisplayedSlots() {
+	void groupedSingleOutputUsesTheSameCorrelatedVariantForDisplayAndTransfer() {
 		ResourceLocation redRecipeId = ResourceLocation.parse("test:red_recipe");
 		ResourceLocation blueRecipeId = ResourceLocation.parse("test:blue_recipe");
 		NonNullList<Ingredient> ingredients = NonNullList.withSize(6, Ingredient.EMPTY);
@@ -112,11 +112,13 @@ class EmiCraftingRecipeHandlerTest {
 		ingredients.set(1, wool);
 		ingredients.set(2, wool);
 		ingredients.set(4, Ingredient.of(Items.STICK));
-		List<CraftingDisplayVariant> variants = List.of(woolVariant(Items.RED_WOOL, Items.RED_BED, redRecipeId),
-				woolVariant(Items.BLUE_WOOL, Items.BLUE_BED, blueRecipeId));
+		List<CraftingDisplayVariant> variants = List.of(woolVariant(Items.RED_WOOL, Items.WHITE_BED, redRecipeId),
+				woolVariant(Items.BLUE_WOOL, Items.WHITE_BED, blueRecipeId));
 		CraftingDisplaySpec spec = new CraftingDisplaySpec(ResourceLocation.parse("test:display_recipe"), false, 3, 2, ingredients, variants, variants,
 				Set.of(redRecipeId, blueRecipeId), CorrelatedCraftingFocusBehavior.INSTANCE);
-		CraftingSpecEmiRecipe recipe = CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec).getFirst();
+		List<CraftingSpecEmiRecipe> recipes = CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec);
+		assertEquals(1, recipes.size());
+		CraftingSpecEmiRecipe recipe = recipes.getFirst();
 		EmiCraftingRecipeHandler handler = new EmiCraftingRecipeHandler();
 		handler.addRecipe(recipe);
 		EmiCraftContext<CraftingMenu> context = mockCraftContext();
@@ -141,7 +143,28 @@ class EmiCraftingRecipeHandlerTest {
 				Optional.of(Items.STICK), Optional.empty()));
 		assertSame(transferRecipe.getInputs().getFirst(), slots.getAllValues().getFirst().getStack());
 		assertSame(transferRecipe.getOutputs().getFirst(), slots.getAllValues().getLast().getStack());
-		assertTrue(transferRecipe.getOutputs().getFirst().getItemStack().is(Items.BLUE_BED));
+		assertTrue(transferRecipe.getOutputs().getFirst().getItemStack().is(Items.WHITE_BED));
+	}
+
+	@Test
+	void distinctCorrelatedOutputsIndexEachVariantForBothRecipesAndUses() {
+		Ingredient wool = Ingredient.of(Items.RED_WOOL, Items.BLUE_WOOL);
+		NonNullList<Ingredient> ingredients = NonNullList.of(Ingredient.EMPTY, wool, wool, wool, Ingredient.EMPTY, Ingredient.of(Items.STICK),
+				Ingredient.EMPTY);
+		List<CraftingDisplayVariant> variants = List.of(woolVariant(Items.RED_WOOL, Items.RED_BED, ResourceLocation.parse("test:red_recipe")),
+				woolVariant(Items.BLUE_WOOL, Items.BLUE_BED, ResourceLocation.parse("test:blue_recipe")));
+		CraftingDisplaySpec spec = new CraftingDisplaySpec(ResourceLocation.parse("test:display_recipe"), false, 3, 2, ingredients, variants,
+				CorrelatedCraftingFocusBehavior.INSTANCE);
+
+		List<CraftingSpecEmiRecipe> recipes = CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec);
+
+		assertEquals(2, recipes.size());
+		assertEquals(List.of(EmiStack.of(Items.RED_BED)), recipes.get(0).getOutputs());
+		assertEquals(List.of(EmiStack.of(Items.BLUE_BED)), recipes.get(1).getOutputs());
+		assertEquals(List.of(EmiStack.of(Items.RED_WOOL), EmiStack.of(Items.RED_WOOL), EmiStack.of(Items.RED_WOOL), EmiStack.of(Items.STICK)),
+				recipes.get(0).getInputs());
+		assertEquals(List.of(EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.STICK)),
+				recipes.get(1).getInputs());
 	}
 
 	private static CraftingDisplayVariant woolVariant(Item woolItem, Item result, ResourceLocation recipeId) {
