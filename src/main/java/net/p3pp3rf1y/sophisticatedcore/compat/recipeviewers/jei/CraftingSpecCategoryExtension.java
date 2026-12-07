@@ -37,9 +37,14 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 		List<CraftingDisplayVariant> variants = getVariants(spec, focuses);
 		List<List<ItemStack>> inputs = spec.getInputSlots(variants);
 		List<ItemStack> outputs = spec.getOutputStacks(variants);
+		boolean correlated = spec.hasCorrelatedVariants();
+		if (correlated) {
+			inputs = inputs.stream().map(CraftingSpecCategoryExtension::collapseConstantSlot).toList();
+			outputs = collapseConstantSlot(outputs);
+		}
 		List<IRecipeSlotBuilder> inputSlots = craftingGridHelper.createAndSetInputs(builder, inputs, spec.width(), spec.height());
 		IRecipeSlotBuilder outputSlot = craftingGridHelper.createAndSetOutputs(builder, outputs);
-		if (spec.hasCorrelatedVariants()) {
+		if (correlated) {
 			if (spec.shapeless()) {
 				builder.setShapeless();
 			}
@@ -66,12 +71,13 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 		}
 		List<CraftingDisplayVariant> variants = getVariants(spec, focuses);
 		List<List<ItemStack>> inputs = spec.getInputSlots(variants);
+		List<ItemStack> outputs = collapseConstantSlot(spec.getOutputStacks(variants));
 		for (IRecipeSlotDrawable slot : recipeSlots) {
 			if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
-				slot.createDisplayOverrides().addItemStacks(spec.getOutputStacks(variants));
+				slot.createDisplayOverrides().addItemStacks(outputs);
 			} else {
 				slot.getSlotName().filter(CraftingSpecCategoryExtension::isCorrelatedInput)
-						.ifPresent(name -> slot.createDisplayOverrides().addItemStacks(inputs.get(getCorrelatedInputIndex(name))));
+						.ifPresent(name -> slot.createDisplayOverrides().addItemStacks(collapseConstantSlot(inputs.get(getCorrelatedInputIndex(name)))));
 			}
 		}
 	}
@@ -90,6 +96,20 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 
 	private static boolean matchesFocus(List<ItemStack> stacks, List<ItemStack> focuses) {
 		return focuses.isEmpty() || focuses.stream().anyMatch(focus -> stacks.stream().anyMatch(stack -> ItemStack.isSameItemSameTags(stack, focus)));
+	}
+
+	private static List<ItemStack> collapseConstantSlot(List<ItemStack> stacks) {
+		if (stacks.size() < 2) {
+			return stacks;
+		}
+		ItemStack first = stacks.get(0);
+		// Changing slots must keep one entry per variant to cycle in sync.
+		for (int index = 1; index < stacks.size(); index++) {
+			if (!ItemStack.matches(first, stacks.get(index))) {
+				return stacks;
+			}
+		}
+		return List.of(first);
 	}
 
 	// JEI 15's grid helper returns the full grid and does not provide named inputs.
