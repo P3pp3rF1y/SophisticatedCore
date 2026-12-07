@@ -51,10 +51,10 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 			}
 			List<Pair<String, List<ItemStack>>> namedInputs = new ArrayList<>(inputStacks.size());
 			for (int index = 0; index < inputStacks.size(); index++) {
-				namedInputs.add(Pair.of(CORRELATED_INPUT_PREFIX + index, inputStacks.get(index)));
+				namedInputs.add(Pair.of(CORRELATED_INPUT_PREFIX + index, collapseConstantSlot(inputStacks.get(index))));
 			}
 			craftingGridHelper.createAndSetNamedInputs(builder, namedInputs, spec.width(), spec.height());
-			craftingGridHelper.createAndSetOutputs(builder, outputStacks);
+			craftingGridHelper.createAndSetOutputs(builder, collapseConstantSlot(outputStacks));
 			return;
 		}
 		List<IRecipeSlotBuilder> inputSlots = craftingGridHelper.createAndSetInputs(builder, inputStacks, spec.width(), spec.height());
@@ -81,12 +81,13 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 		List<CraftingDisplayVariant> variants = getVariants(recipeHolder, spec, focuses);
 		if (spec.hasCorrelatedVariants()) {
 			List<List<ItemStack>> inputs = spec.getInputSlots(variants);
+			List<ItemStack> outputs = collapseConstantSlot(spec.getOutputStacks(variants));
 			for (IRecipeSlotDrawable slot : recipeSlots) {
 				if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
-					slot.createDisplayOverrides().addItemStacks(spec.getOutputStacks(variants));
+					slot.createDisplayOverrides().addItemStacks(outputs);
 				} else {
 					slot.getSlotName().filter(CraftingSpecCategoryExtension::isCorrelatedInput)
-							.ifPresent(name -> slot.createDisplayOverrides().addItemStacks(inputs.get(getCorrelatedInputIndex(name))));
+							.ifPresent(name -> slot.createDisplayOverrides().addItemStacks(collapseConstantSlot(inputs.get(getCorrelatedInputIndex(name)))));
 				}
 			}
 			return;
@@ -132,6 +133,20 @@ public class CraftingSpecCategoryExtension<R extends CraftingRecipe> implements 
 
 	private static boolean matchesFocus(List<ItemStack> stacks, List<ItemStack> focuses) {
 		return focuses.isEmpty() || focuses.stream().anyMatch(focus -> stacks.stream().anyMatch(stack -> ItemStack.isSameItemSameComponents(stack, focus)));
+	}
+
+	private static List<ItemStack> collapseConstantSlot(List<ItemStack> stacks) {
+		if (stacks.size() < 2) {
+			return stacks;
+		}
+		ItemStack first = stacks.get(0);
+		// Changing slots must keep one entry per variant to cycle in sync.
+		for (int index = 1; index < stacks.size(); index++) {
+			if (!ItemStack.matches(first, stacks.get(index))) {
+				return stacks;
+			}
+		}
+		return List.of(first);
 	}
 
 	static boolean isCorrelatedInput(String name) {
