@@ -3,6 +3,8 @@ package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.emi;
 import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
+import dev.emi.emi.api.recipe.EmiRecipeCategory;
+import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.stack.Comparison;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -57,6 +59,41 @@ class EmiCraftingRecipeHandlerTest {
 	static void bootstrap() {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
+	}
+
+	@Test
+	void supportsRecipeTreeRequiresIndexedInputsAndOutputsForNonCorrelatedEntries() {
+		CraftingDisplaySpec spec = craftingSpec();
+		List<CraftingSpecEmiRecipe> focusedRecipes = CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec);
+		CraftingSpecEmiRecipe usage = focusedRecipes.get(1);
+		CraftingSpecEmiRecipe output = focusedRecipes.get(2);
+		CraftingSpecEmiRecipe full = CraftingSpecEmiRecipe.of(spec).get(0);
+
+		assertEquals(List.of(EmiStack.of(Items.STRING)), usage.getInputs());
+		assertTrue(usage.getOutputs().isEmpty());
+		assertFalse(usage.supportsRecipeTree());
+		assertTrue(output.getInputs().isEmpty());
+		assertEquals(List.of(EmiStack.of(Items.DIAMOND)), output.getOutputs());
+		assertFalse(output.supportsRecipeTree());
+		assertTrue(full.supportsRecipeTree());
+	}
+
+	@Test
+	void supportsRecipeAllowsUpgradeGridUsageEntryWithoutRecipeTreeSupport() {
+		EmiRecipeCategory originalCategory = VanillaEmiRecipeCategories.CRAFTING;
+		try {
+			// EMI normally initializes its crafting category during client registration.
+			VanillaEmiRecipeCategories.CRAFTING = new EmiRecipeCategory(new ResourceLocation("emi:crafting"), EmiStack.of(Items.CRAFTING_TABLE));
+			CraftingSpecEmiRecipe usage = craftingSpecRecipes().get(1);
+			var grid = EmiGridMenuInfo.crafting();
+
+			boolean supported = grid.supportsRecipe(usage);
+
+			assertFalse(usage.supportsRecipeTree());
+			assertTrue(supported);
+		} finally {
+			VanillaEmiRecipeCategories.CRAFTING = originalCategory;
+		}
 	}
 
 	@Test
@@ -163,6 +200,8 @@ class EmiCraftingRecipeHandlerTest {
 				recipes.get(0).getInputs());
 		assertEquals(List.of(EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.BLUE_WOOL), EmiStack.of(Items.STICK)),
 				recipes.get(1).getInputs());
+		assertFalse(recipes.get(0).supportsRecipeTree());
+		assertFalse(recipes.get(1).supportsRecipeTree());
 	}
 
 	private static CraftingDisplayVariant woolVariant(Item woolItem, Item result, ResourceLocation recipeId) {
@@ -272,13 +311,16 @@ class EmiCraftingRecipeHandlerTest {
 	}
 
 	private static List<CraftingSpecEmiRecipe> craftingSpecRecipes() {
+		return CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(craftingSpec());
+	}
+
+	private static CraftingDisplaySpec craftingSpec() {
 		NonNullList<Ingredient> ingredients = NonNullList.withSize(9, Ingredient.EMPTY);
 		ingredients.set(4, Ingredient.of(Items.STRING));
-		CraftingDisplaySpec spec = new CraftingDisplaySpec(new ResourceLocation("test:crafting_spec"), false, 3, 3, ingredients,
+		return new CraftingDisplaySpec(new ResourceLocation("test:crafting_spec"), false, 3, 3, ingredients,
 				List.of(new CraftingDisplayVariant(List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STRING),
 						ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY), List.of(new ItemStack(Items.DIAMOND)))),
 				new SourceResultFocusBehavior(4, (variant, stack) -> Optional.empty(), (variant, stack) -> Optional.empty()));
-		return CraftingSpecEmiRecipe.ofGroupedUsageAndFocusedRecipes(spec);
 	}
 
 	private static EmiRecipe capturedTransferRecipe(EmiCraftContext<CraftingMenu> context) {

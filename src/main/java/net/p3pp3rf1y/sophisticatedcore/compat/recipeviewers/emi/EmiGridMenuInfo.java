@@ -93,8 +93,7 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 
 	@Override
 	public boolean supportsRecipe(EmiRecipe recipe) {
-		return VanillaEmiRecipeCategories.CRAFTING.equals(recipe.getCategory())
-				&& (recipe.supportsRecipeTree() || recipe instanceof CraftingSpecEmiRecipe craftingSpec && craftingSpec.hasCorrelatedVariants());
+		return VanillaEmiRecipeCategories.CRAFTING.equals(recipe.getCategory()) && (recipe instanceof CraftingSpecEmiRecipe || recipe.supportsRecipeTree());
 	}
 
 	@Override
