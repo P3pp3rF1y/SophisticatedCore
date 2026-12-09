@@ -214,6 +214,7 @@ mixin {
 }
 
 test {
+    classpath = files(configurations.compileClasspath.filter { it.name.startsWith("forge-${minecraft_version}-") }, classpath)
     useJUnitPlatform()
     testLogging {
         events "passed", "skipped", "failed"

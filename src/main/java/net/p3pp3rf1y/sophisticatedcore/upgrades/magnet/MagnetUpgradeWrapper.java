@@ -12,12 +12,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IItemHandlerSimpleInserter;
@@ -114,9 +116,7 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	private boolean canFillStorageWithXp() {
-		return storageWrapper.getFluidHandler()
-				.map(fluidHandler -> fluidHandler.fill(ModFluids.EXPERIENCE_TAG, 1, ModFluids.XP_STILL.get(), IFluidHandler.FluidAction.SIMULATE) > 0)
-				.orElse(false);
+		return storageWrapper.getFluidHandler().map(fluidHandler -> simulateXpFill(fluidHandler, ModFluids.XP_STILL.get(), 1) == 1).orElse(false);
 	}
 
 	private int pickupXpOrbs(@Nullable Entity entity, Level world, BlockPos pos) {
@@ -136,28 +136,103 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	private boolean tryToFillTank(ExperienceOrb xpOrb, @Nullable Entity entity, Level world) {
-		int amountToTransfer = XpHelper.experienceToLiquid(xpOrb.getValue());
+		int value = xpOrb.getValue();
+		int count = xpOrb.count;
+		if (value <= 0 || count <= 0) {
+			return false;
+		}
+		IStorageFluidHandler fluidHandler = storageWrapper.getFluidHandler().orElse(null);
+		if (fluidHandler == null) {
+			return false;
+		}
+		Fluid fallbackFluid = ModFluids.XP_STILL.get();
 
-		return storageWrapper.getFluidHandler().map(fluidHandler -> {
-			int amountAdded = fluidHandler.fill(ModFluids.EXPERIENCE_TAG, amountToTransfer, ModFluids.XP_STILL.get(), IFluidHandler.FluidAction.EXECUTE);
+		long totalXp = (long) value * count;
+		int xpToTransfer = simulateXpFill(fluidHandler, fallbackFluid, totalXp);
+		if (xpToTransfer == 0) {
+			return false;
+		}
 
-			if (amountAdded > 0) {
-				Vec3 pos = xpOrb.position();
-				xpOrb.value = 0;
-				xpOrb.discard();
+		long remainingXp = totalXp - xpToTransfer;
+		ExperienceOrb fragment = null;
+		if (remainingXp > value && remainingXp % value != 0) {
+			// Reserve the fragment before committing the fill: Forge can cancel entity insertion.
+			ExperienceOrb pendingFragment = createFragment(xpOrb, world, (int) (remainingXp % value));
+			pendingFragment.count = 0;
+			if (world.addFreshEntity(pendingFragment) && pendingFragment.isAlive()) {
+				fragment = pendingFragment;
+			}
 
-				if (entity instanceof Player player) {
-					playXpPickupSound(world, player);
+			// The join callback can change the orb or the space available in the tank.
+			if (!xpOrb.isAlive() || xpOrb.getValue() != value || xpOrb.count != count) {
+				if (fragment != null) {
+					fragment.discard();
 				}
-
-				if (amountToTransfer > amountAdded) {
-					world.addFreshEntity(
-							new ExperienceOrb(world, pos.x(), pos.y(), pos.z(), (int) XpHelper.liquidToExperience(amountToTransfer - amountAdded)));
+				return false;
+			}
+			xpToTransfer = simulateXpFill(fluidHandler, fallbackFluid, xpToTransfer);
+			if (fragment == null) {
+				xpToTransfer -= xpToTransfer % value;
+			}
+			if (xpToTransfer == 0) {
+				if (fragment != null) {
+					fragment.discard();
 				}
-				return true;
+				return false;
+			}
+		}
+
+		int amountToTransfer = XpHelper.wholeExperienceToLiquid(xpToTransfer);
+		int amountAdded = Math.min(amountToTransfer,
+				fluidHandler.fill(ModFluids.EXPERIENCE_TAG, amountToTransfer, fallbackFluid, IFluidHandler.FluidAction.EXECUTE));
+		if (amountAdded <= 0) {
+			if (fragment != null) {
+				fragment.discard();
 			}
 			return false;
-		}).orElse(false);
+		}
+
+		remainingXp = totalXp - XpHelper.liquidToWholeExperienceRoundedUp(amountAdded);
+		updateXpRemainder(xpOrb, world, value, remainingXp, fragment);
+		if (entity instanceof Player player) {
+			playXpPickupSound(world, player);
+		}
+		return true;
+	}
+
+	private static int simulateXpFill(IStorageFluidHandler fluidHandler, Fluid fallbackFluid, long maxXp) {
+		int maxFill = XpHelper.wholeExperienceToLiquid(maxXp);
+		int accepted = fluidHandler.fill(ModFluids.EXPERIENCE_TAG, maxFill, fallbackFluid, IFluidHandler.FluidAction.SIMULATE);
+		return XpHelper.liquidToWholeExperience(Math.max(0, Math.min(accepted, maxFill)));
+	}
+
+	private static ExperienceOrb createFragment(ExperienceOrb xpOrb, Level world, int value) {
+		Vec3 pos = xpOrb.position();
+		return new ExperienceOrb(world, pos.x(), pos.y(), pos.z(), value);
+	}
+
+	private static void updateXpRemainder(ExperienceOrb xpOrb, Level world, int value, long remainingXp, @Nullable ExperienceOrb fragment) {
+		int remainingCount = (int) (remainingXp / value);
+		int fragmentValue = (int) (remainingXp % value);
+		if (remainingXp == 0) {
+			xpOrb.discard();
+		} else if (remainingCount == 0) {
+			xpOrb.count = 1;
+			xpOrb.value = fragmentValue;
+		} else {
+			xpOrb.count = remainingCount;
+		}
+
+		if (fragment != null) {
+			if (remainingCount > 0 && fragmentValue > 0) {
+				fragment.value = fragmentValue;
+				fragment.count = 1;
+			} else {
+				fragment.discard();
+			}
+		} else if (remainingCount > 0 && fragmentValue > 0) {
+			world.addFreshEntity(createFragment(xpOrb, world, fragmentValue));
+		}
 	}
 
 	private int pickupItems(@Nullable Entity entity, Level world, BlockPos pos) {
