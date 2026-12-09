@@ -16,6 +16,14 @@ public class XpHelper {
 		return (int) (xp * RATIO);
 	}
 
+	public static int wholeExperienceToLiquid(long xp) {
+		return (int) Math.min(xp, Integer.MAX_VALUE / RATIO) * RATIO;
+	}
+
+	public static int liquidToWholeExperience(int liquid) {
+		return liquid / RATIO;
+	}
+
 	public static int getExperienceForLevel(int level) {
 		if (level == 0) {
 			return 0;
