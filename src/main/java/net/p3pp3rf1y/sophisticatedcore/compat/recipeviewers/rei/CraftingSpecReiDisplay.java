@@ -1,5 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.rei;
 
+import me.shedaniel.rei.api.common.display.Display;
+import me.shedaniel.rei.api.common.display.DisplaySerializer;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.entry.InputIngredient;
@@ -9,6 +11,7 @@ import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
 import net.minecraft.resources.Identifier;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplayVariant;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +26,12 @@ public class CraftingSpecReiDisplay extends DefaultCraftingDisplay {
 		super(getInputs(spec, variants), List.of(EntryIngredients.ofItemStacks(spec.getOutputStacks(variants))), Optional.of(spec.id()));
 		this.spec = spec;
 		this.variants = List.copyOf(variants);
+	}
+
+	@Override
+	@Nullable
+	public DisplaySerializer<? extends Display> getSerializer() {
+		return null;
 	}
 
 	boolean hasCorrelatedVariants() {
