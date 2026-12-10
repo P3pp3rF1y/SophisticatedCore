@@ -9,7 +9,7 @@ import me.shedaniel.rei.api.client.registry.display.DisplayCategoryView;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.entry.InputIngredient;
 import me.shedaniel.rei.plugin.common.BuiltinPlugin;
-import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
+import me.shedaniel.rei.plugin.common.displays.crafting.CraftingDisplay;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.util.Util;
@@ -28,14 +28,14 @@ public final class CorrelatedCraftingReiLayout {
 						: previousView);
 	}
 
-	private record CorrelatedView(DisplayCategoryView<DefaultCraftingDisplay> original) implements DisplayCategoryView<DefaultCraftingDisplay> {
+	private record CorrelatedView(DisplayCategoryView<CraftingDisplay> original) implements DisplayCategoryView<CraftingDisplay> {
 		@Override
-		public DisplayRenderer getDisplayRenderer(DefaultCraftingDisplay display) {
+		public DisplayRenderer getDisplayRenderer(CraftingDisplay display) {
 			return original.getDisplayRenderer(display);
 		}
 
 		@Override
-		public List<Widget> setupDisplay(DefaultCraftingDisplay display, Rectangle bounds) {
+		public List<Widget> setupDisplay(CraftingDisplay display, Rectangle bounds) {
 			List<Widget> widgets = new ArrayList<>(original.setupDisplay(display, bounds));
 			if (display instanceof CraftingSpecReiDisplay specDisplay) {
 				List<Slot> slots = widgets.stream().filter(Slot.class::isInstance).map(Slot.class::cast).toList();
@@ -72,7 +72,7 @@ public final class CorrelatedCraftingReiLayout {
 		}
 
 		@Override
-		public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 			long now = Util.getMillis();
 			if (bounds.contains(mouseX, mouseY)) {
 				nextCycle = now + 1000;
