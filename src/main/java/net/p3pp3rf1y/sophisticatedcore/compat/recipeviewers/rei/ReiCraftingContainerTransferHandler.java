@@ -14,6 +14,7 @@ import me.shedaniel.rei.api.common.util.EntryIngredients;
 import me.shedaniel.rei.impl.client.transfer.SimpleTransferHandlerImpl;
 import me.shedaniel.rei.plugin.common.BuiltinPlugin;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -84,6 +85,15 @@ public class ReiCraftingContainerTransferHandler<C extends StorageContainerMenuB
 
 	@Override
 	public Result handle(Context context) {
+		ClientPacketListener connection = context.getMinecraft().getConnection();
+		Identifier recipeId = context.getDisplay() instanceof CraftingSpecReiDisplay specDisplay && specDisplay.hasCorrelatedVariants()
+				? specDisplay.getTransferRecipeId()
+				: context.getDisplay().getDisplayLocation().orElse(null);
+		Identifier recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipeType);
+		if (connection == null || !connection.hasChannel(ReiTransferRecipePayload.TYPE) || recipeId == null || recipeTypeId == null) {
+			return Result.createNotApplicable();
+		}
+
 		List<InputIngredient<ItemStack>> inputs = getInputsIndexed(context);
 		List<SlotAccessor> inputSlots = (List<SlotAccessor>) getInputSlots(context);
 		List<SlotAccessor> inventorySlots = (List<SlotAccessor>) getInventorySlots(context);
@@ -104,6 +114,11 @@ public class ReiCraftingContainerTransferHandler<C extends StorageContainerMenuB
 			return Result.createSuccessful();
 		}
 
+		List<Integer> inputSlotIds = inputSlots.stream().map(ReiSlotAccessor.class::cast).map(ReiSlotAccessor::getIndex).toList();
+		List<Integer> inventorySlotIds = inventorySlots.stream().map(ReiSlotAccessor.class::cast).map(ReiSlotAccessor::getIndex).toList();
+		ReiTransferRecipePayload payload = new ReiTransferRecipePayload(recipeId, recipeTypeId, save(inputs), inputSlotIds, inventorySlotIds,
+				context.isStackedCrafting());
+
 		StorageContainerMenuBase<?> storageContainerMenuBase = (StorageContainerMenuBase<?>) context.getMenu();
 		storageContainerMenuBase.getOpenOrFirstCraftingContainer(recipeType).ifPresent(openOrFirstCraftingContainer -> {
 			if (!openOrFirstCraftingContainer.isOpen()) {
@@ -119,18 +134,7 @@ public class ReiCraftingContainerTransferHandler<C extends StorageContainerMenuB
 		AbstractContainerScreen<?> containerScreen = context.getContainerScreen();
 		context.getMinecraft().setScreen(containerScreen);
 
-		Identifier recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipeType);
-		if (recipeTypeId != null) {
-			List<Integer> inputSlotIds = inputSlots.stream().map(ReiSlotAccessor.class::cast).map(ReiSlotAccessor::getIndex).toList();
-
-			List<Integer> inventorySlotIds = inventorySlots.stream().map(ReiSlotAccessor.class::cast).map(ReiSlotAccessor::getIndex).toList();
-
-			Identifier recipeId = context.getDisplay() instanceof CraftingSpecReiDisplay specDisplay && specDisplay.hasCorrelatedVariants()
-					? specDisplay.getTransferRecipeId()
-					: context.getDisplay().getDisplayLocation().get();
-			ClientPacketDistributor.sendToServer(
-					new ReiTransferRecipePayload(recipeId, recipeTypeId, save(inputs), inputSlotIds, inventorySlotIds, context.isStackedCrafting()));
-		}
+		ClientPacketDistributor.sendToServer(payload);
 		return Result.createSuccessful();
 	}
 
