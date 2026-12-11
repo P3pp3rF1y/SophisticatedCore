@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.neoforged.neoforge.common.crafting.ICustomIngredient;
@@ -169,7 +170,8 @@ public class ClientRecipeHelper {
 			return shapedRecipe.result.create();
 		}
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return shapelessRecipe.result.create();
+			ItemStackTemplate result = shapelessRecipe.result();
+			return result == null ? ItemStack.EMPTY : result.create();
 		}
 		return ItemStack.EMPTY;
 	}
