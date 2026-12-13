@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -58,6 +59,7 @@ import java.text.NumberFormat;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper.GUI_CONTROLS;
@@ -82,7 +84,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private static final int ERROR_TEXT_COLOR = ColorHelper.getColor(DyeColor.RED.getTextureDiffuseColors());
 	public static final int HEIGHT_WITHOUT_STORAGE_SLOTS = 114;
 
-	private UpgradeSettingsTabControl settingsTabControl = new UpgradeSettingsTabControl(new Position(0, 0), this, "");
+	private UpgradeSettingsTabControl settingsTabControl;
 	private final int numberOfUpgradeSlots;
 	@Nullable
 	private Button sortButton = null;
@@ -95,7 +97,9 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private final Map<Integer, UpgradeInventoryControlBase> inventoryControls = new LinkedHashMap<>();
 	private final Map<UpgradeType<?>, UpgradeInventoryControlBase> storageInventoryControls = new LinkedHashMap<>();
 
-	private static ICraftingUIPart craftingUIPart = ICraftingUIPart.NOOP;
+	private static Function<StorageScreenBase<?>, ICraftingUIPart> craftingUIPartFactory = screen -> ICraftingUIPart.NOOP;
+	private final ICraftingUIPart craftingUIPart;
+	private final Consumer<StorageContainerMenuBase<?>> upgradeChangeListener = menu -> rebuildUpgradeControls();
 	private static ISlotDecorationRenderer slotDecorationRenderer = (guiGraphics, slot) -> {
 	};
 
@@ -119,8 +123,8 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	@Nullable
 	private LinkedStorageEndpointRole linkedStorageEndpointRole = null;
 
-	public static void setCraftingUIPart(ICraftingUIPart part) {
-		craftingUIPart = part;
+	public static void setCraftingUIPartFactory(Function<StorageScreenBase<?>, ICraftingUIPart> factory) {
+		craftingUIPartFactory = factory;
 	}
 
 	public static void setSlotDecorationRenderer(ISlotDecorationRenderer renderer) {
@@ -131,11 +135,37 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		super(pMenu, pPlayerInventory, pTitle);
 		numberOfUpgradeSlots = getMenu().getNumberOfUpgradeSlots();
 		visibleSlotsCount = getMenu().getNumberOfStorageInventorySlots();
+		craftingUIPart = craftingUIPartFactory.apply(this);
+		settingsTabControl = new UpgradeSettingsTabControl(new Position(0, 0), this, "");
 		updateDimensionsAndSlotPositions(Minecraft.getInstance().getWindow().getGuiScaledHeight());
 	}
 
 	public ICraftingUIPart getCraftingUIAddition() {
 		return craftingUIPart;
+	}
+
+	public void addCraftingTweakButton(AbstractWidget button) {
+		addRenderableWidget(button);
+	}
+
+	public void removeCraftingTweakButton(AbstractWidget button) {
+		if (getFocused() == button) {
+			setFocused(null);
+		}
+		removeWidget(button);
+	}
+
+	@Override
+	protected void rebuildWidgets() {
+		craftingUIPart.onCraftingSlotsHidden();
+		super.rebuildWidgets();
+	}
+
+	@Override
+	public void removed() {
+		craftingUIPart.onCraftingSlotsHidden();
+		getMenu().clearUpgradeChangeListener(upgradeChangeListener);
+		super.removed();
 	}
 
 	@Override
@@ -277,20 +307,10 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	protected void init() {
 		super.init();
 		updateInventoryScrollPanel();
-		craftingUIPart.setStorageScreen(this);
 		initUpgradeSettingsControl();
 		initUpgradeInventoryControls();
 		addUpgradeSwitches();
-		getMenu().setUpgradeChangeListener(c -> {
-			updateDimensionsAndSlotPositions(height);
-			updateInventoryScrollPanel();
-			updateNoResultsLabel();
-			children().remove(settingsTabControl);
-			craftingUIPart.onCraftingSlotsHidden();
-			initUpgradeSettingsControl();
-			initUpgradeInventoryControls();
-			addUpgradeSwitches();
-		});
+		getMenu().setUpgradeChangeListener(upgradeChangeListener);
 		if (getMenu().getStorageWrapper().supportsItemContents() && shouldShowSortButtons()) {
 			addSortButtons();
 		}
@@ -301,6 +321,17 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		}
 
 		initializing = false;
+	}
+
+	private void rebuildUpgradeControls() {
+		updateDimensionsAndSlotPositions(height);
+		updateInventoryScrollPanel();
+		updateNoResultsLabel();
+		children().remove(settingsTabControl);
+		craftingUIPart.onCraftingSlotsHidden();
+		initUpgradeSettingsControl();
+		initUpgradeInventoryControls();
+		addUpgradeSwitches();
 	}
 
 	protected void addSearchBox() {
