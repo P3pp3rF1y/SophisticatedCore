@@ -965,6 +965,12 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		this.upgradeChangeListener = upgradeChangeListener;
 	}
 
+	public void clearUpgradeChangeListener(Consumer<StorageContainerMenuBase<?>> upgradeChangeListener) {
+		if (this.upgradeChangeListener == upgradeChangeListener) {
+			this.upgradeChangeListener = null;
+		}
+	}
+
 	public void refreshUpgradeControls() {
 		if (isClientSide()) {
 			reloadUpgradeControl(false);

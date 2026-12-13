@@ -19,6 +19,7 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ContainerScreenEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -73,6 +74,8 @@ public class ClientEventHandler {
 		eventBus.addListener(StorageSoundHandler::tick);
 		eventBus.addListener(StorageSoundHandler::onWorldUnload);
 		eventBus.addListener(ClientEventHandler::onDrawScreen);
+		eventBus.addListener(ClientEventHandler::onScreenClosing);
+		eventBus.addListener(ClientEventHandler::onLoggingOut);
 		eventBus.addListener(ClientEventHandler::onContainerScreenForeground);
 		eventBus.addListener(ClientEventHandler::onItemTooltip);
 		eventBus.addListener(ClientEventHandler::handleGuiKeyPress);
@@ -88,6 +91,15 @@ public class ClientEventHandler {
 
 	private static void onTickEnd(ClientTickEvent.Post event) {
 		ItemStackKey.clearCache();
+		LinkerCraftingDiagnostics.resetIfNoScreen(Minecraft.getInstance().screen);
+	}
+
+	private static void onScreenClosing(ScreenEvent.Closing event) {
+		LinkerCraftingDiagnostics.resetIfOwnedBy(event.getScreen());
+	}
+
+	private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+		LinkerCraftingDiagnostics.reset();
 	}
 
 	private static void renderLevelStage(RenderLevelStageEvent event) {
@@ -174,6 +186,7 @@ public class ClientEventHandler {
 	private static void onDrawScreen(ScreenEvent.Render.Post event) {
 		Minecraft mc = Minecraft.getInstance();
 		Screen gui = mc.screen;
+		LinkerCraftingDiagnostics.onScreenRendered(event.getScreen(), gui);
 		if (!(gui instanceof AbstractContainerScreen<?> containerGui) || gui instanceof CreativeModeInventoryScreen || mc.player == null) {
 			return;
 		}
@@ -192,8 +205,13 @@ public class ClientEventHandler {
 			return;
 		}
 		AbstractContainerMenu menu = containerGui.getMenu();
-		LinkerCraftingDiagnostics.requestIfChanged(menu);
-		renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		boolean topScreen = containerGui == mc.screen;
+		if (topScreen) {
+			LinkerCraftingDiagnostics.requestIfChanged(containerGui);
+		}
+		if (topScreen || LinkerCraftingDiagnostics.isOwnedBy(containerGui)) {
+			renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		}
 		ItemStack held = menu.getCarried();
 		if (held.isEmpty()) {
 			return;

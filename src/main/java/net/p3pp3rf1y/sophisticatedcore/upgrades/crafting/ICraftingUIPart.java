@@ -3,7 +3,6 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.crafting;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 
 import java.util.List;
 
@@ -14,8 +13,6 @@ public interface ICraftingUIPart {
 	void onCraftingSlotsHidden();
 
 	int getWidth();
-
-	void setStorageScreen(StorageScreenBase<?> screen);
 
 	ICraftingUIPart NOOP = new ICraftingUIPart() {
 		@Override
@@ -31,11 +28,6 @@ public interface ICraftingUIPart {
 		@Override
 		public int getWidth() {
 			return 0;
-		}
-
-		@Override
-		public void setStorageScreen(StorageScreenBase<?> screen) {
-			// noop
 		}
 	};
 }

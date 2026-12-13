@@ -191,7 +191,9 @@ dependencies {
     localRuntime "curse.maven:sawmill-964817:${sawmill_cf_file_id}"
     compileOnly "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
     localRuntime "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
-    compileOnly "net.blay09.mods:trashslot-neoforge:${trashslot_version}"
+    compileOnly("net.blay09.mods:trashslot-neoforge:${trashslot_version}") {
+        transitive = false
+    }
     compileOnly("com.simibubi.create:create-${create_mc_version}:${create_version}") {
         transitive = false
     }

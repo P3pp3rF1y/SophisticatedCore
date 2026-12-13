@@ -4,47 +4,36 @@ import net.blay09.mods.craftingtweaks.CraftingTweaksProviderManager;
 import net.blay09.mods.craftingtweaks.api.CraftingTweaksClientAPI;
 import net.blay09.mods.craftingtweaks.api.TweakType;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
-import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.crafting.ICraftingUIPart;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
+@OnlyIn(Dist.CLIENT)
 public class CraftingUpgradeTweakUIPart implements ICraftingUIPart {
-	private StorageScreenBase<?> storageScreen;
-
-	private static final Method ADD_RENDERABLE_WIDGET = ObfuscationReflectionHelper.findMethod(Screen.class, "addRenderableWidget", GuiEventListener.class);
-
+	private final StorageScreenBase<?> storageScreen;
 	private final List<AbstractWidget> buttons = new ArrayList<>();
 
+	private CraftingUpgradeTweakUIPart(StorageScreenBase<?> storageScreen) {
+		this.storageScreen = storageScreen;
+	}
+
 	public static void register() {
-		StorageScreenBase.setCraftingUIPart(new CraftingUpgradeTweakUIPart());
+		StorageScreenBase.setCraftingUIPartFactory(CraftingUpgradeTweakUIPart::new);
 	}
 
 	private void addButton(AbstractWidget button) {
 		buttons.add(button);
-		try {
-			ADD_RENDERABLE_WIDGET.invoke(storageScreen, button);
-		} catch (IllegalAccessException | InvocationTargetException e) {
-			SophisticatedCore.LOGGER.error("Error calling addButton in Screen class", e);
-		}
+		storageScreen.addCraftingTweakButton(button);
 	}
 
 	@Override
 	public void onCraftingSlotsHidden() {
-		if (buttons.isEmpty() || storageScreen == null) {
-			return;
-		}
-
-		buttons.forEach(storageScreen.children()::remove);
-		buttons.forEach(storageScreen.renderables::remove);
+		buttons.forEach(storageScreen::removeCraftingTweakButton);
 		buttons.clear();
 	}
 
@@ -54,13 +43,9 @@ public class CraftingUpgradeTweakUIPart implements ICraftingUIPart {
 	}
 
 	@Override
-	public void setStorageScreen(StorageScreenBase<?> screen) {
-		storageScreen = screen;
-	}
-
-	@Override
 	public void onCraftingSlotsDisplayed(List<Slot> slots) {
-		if (slots.isEmpty() || storageScreen == null) {
+		onCraftingSlotsHidden();
+		if (storageScreen.getMinecraft() == null || slots.isEmpty()) {
 			return;
 		}
 		Slot firstSlot = slots.getFirst();
