@@ -74,6 +74,8 @@ public class ClientEventHandler {
 		eventBus.addListener(StorageSoundHandler::tick);
 		eventBus.addListener(StorageSoundHandler::onWorldUnload);
 		eventBus.addListener(ClientEventHandler::onDrawScreen);
+		eventBus.addListener(ClientEventHandler::onScreenClosing);
+		eventBus.addListener(ClientEventHandler::onLoggingOut);
 		eventBus.addListener(ClientEventHandler::onScreenForeground);
 		eventBus.addListener(ClientEventHandler::recipesReceived);
 		eventBus.addListener(ClientEventHandler::onItemTooltip);
@@ -89,6 +91,15 @@ public class ClientEventHandler {
 
 	private static void onTickEnd(ClientTickEvent.Post event) {
 		ItemStackKey.clearCache();
+		LinkerCraftingDiagnostics.resetIfNoScreen(Minecraft.getInstance().gui.screen());
+	}
+
+	private static void onScreenClosing(ScreenEvent.Closing event) {
+		LinkerCraftingDiagnostics.resetIfOwnedBy(event.getScreen());
+	}
+
+	private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+		LinkerCraftingDiagnostics.reset();
 	}
 
 	private static void submitCustomGeometry(SubmitCustomGeometryEvent event) {
@@ -187,6 +198,7 @@ public class ClientEventHandler {
 	private static void onDrawScreen(ScreenEvent.Render.Post event) {
 		Minecraft mc = Minecraft.getInstance();
 		Screen gui = mc.gui.screen();
+		LinkerCraftingDiagnostics.onScreenRendered(event.getScreen(), gui);
 		if (!(gui instanceof AbstractContainerScreen<?> containerGui) || gui instanceof CreativeModeInventoryScreen || mc.player == null) {
 			return;
 		}
@@ -205,8 +217,12 @@ public class ClientEventHandler {
 			return;
 		}
 		AbstractContainerMenu menu = containerGui.getMenu();
-		LinkerCraftingDiagnostics.requestIfChanged(menu);
-		renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		if (containerGui == mc.gui.screen()) {
+			LinkerCraftingDiagnostics.requestIfChanged(containerGui);
+		}
+		if (LinkerCraftingDiagnostics.isOwnedBy(containerGui)) {
+			renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		}
 		ItemStack held = menu.getCarried();
 		if (held.isEmpty()) {
 			return;
@@ -239,7 +255,7 @@ public class ClientEventHandler {
 	}
 
 	private static void onItemTooltip(ItemTooltipEvent event) {
-		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen) || !LinkerCraftingDiagnostics.isOwnedBy(screen)) {
 			return;
 		}
 		Slot slot = screen.getSlotUnderMouse();
