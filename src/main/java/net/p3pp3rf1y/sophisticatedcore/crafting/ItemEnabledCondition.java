@@ -18,7 +18,7 @@ public record ItemEnabledCondition(Identifier itemRegistryName) implements ICond
 
 	@Override
 	public boolean test(IContext context) {
-		return Config.COMMON.enabledItems.isItemEnabled(itemRegistryName);
+		return Config.COMMON.disabledItems.isItemEnabled(itemRegistryName);
 	}
 
 	@Override

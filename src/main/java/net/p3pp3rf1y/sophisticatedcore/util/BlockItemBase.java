@@ -14,7 +14,7 @@ public class BlockItemBase extends BlockItem implements ICreativeTabSupplier {
 
 	@Override
 	public void addCreativeTabItems(Consumer<ItemStack> itemConsumer) {
-		if (Config.COMMON.enabledItems.isItemEnabled(this) && getBlock() instanceof BlockBase blockBase) {
+		if (Config.COMMON.disabledItems.isItemEnabled(this) && getBlock() instanceof BlockBase blockBase) {
 			blockBase.addCreativeTabItems(itemConsumer);
 		}
 	}
