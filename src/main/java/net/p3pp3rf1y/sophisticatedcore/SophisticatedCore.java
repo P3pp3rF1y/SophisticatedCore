@@ -44,7 +44,7 @@ public class SophisticatedCore {
 		container.registerConfig(ModConfig.Type.LOCAL, Config.COMMON_SPEC);
 		container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
 		if (dist == Dist.CLIENT && !ModList.get().isLoaded("configured")) {
-			container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+			ClientConfigScreen.register(container);
 		}
 		commonEventHandler.registerHandlers(modBus);
 		ModCompat.register();
@@ -76,7 +76,6 @@ public class SophisticatedCore {
 		ServerLevel world = event.getServer().getLevel(Level.OVERWORLD);
 		if (world != null) {
 			StorageWrapperRepository.clearCache();
-			Config.COMMON.saveIfChanged();
 		}
 	}
 
@@ -95,6 +94,13 @@ public class SophisticatedCore {
 
 	private static void onResourceReload(AddServerReloadListenersEvent event) {
 		event.addListener(DatapackSettingsTemplateManager.Loader.KEY, DatapackSettingsTemplateManager.Loader.INSTANCE);
+	}
+
+	private static class ClientConfigScreen {
+		private static void register(ModContainer container) {
+			container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigurationScreen(mod, parent,
+					(context, key, element) -> Config.isHiddenFromConfigScreen(context.modSpec(), context.keylist(), key) ? null : element));
+		}
 	}
 
 	public static Identifier getIdentifier(String regName) {
