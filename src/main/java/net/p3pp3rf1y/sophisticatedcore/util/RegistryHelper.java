@@ -8,9 +8,16 @@ import net.minecraftforge.registries.IForgeRegistry;
 import org.apache.commons.lang3.Validate;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 public class RegistryHelper {
+	private static final Pattern REGISTRY_NAME_PATTERN = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_/.-]+");
+
 	private RegistryHelper() {
+	}
+
+	public static boolean isValidRegistryName(String name) {
+		return REGISTRY_NAME_PATTERN.matcher(name).matches();
 	}
 
 	public static ResourceLocation getItemKey(Item item) {

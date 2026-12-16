@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 
 public class StackUpgradeConfig {
-	private static final String REGISTRY_NAME_MATCHER = "([a-z0-9_.-]+:[a-z0-9_/.-]+)";
 	private final ForgeConfigSpec.ConfigValue<List<String>> nonStackableItemsList;
 	@Nullable
 	private Set<Item> nonStackableItems = null;
@@ -26,10 +25,8 @@ public class StackUpgradeConfig {
 		builder.comment("Stack Upgrade Settings").push("stackUpgrade");
 		nonStackableItemsList = builder
 				.comment("List of items that are not supposed to stack in storage even when stack upgrade is inserted. Item registry names are expected here.")
-				.define("nonStackableItems", this::getDefaultNonStackableList, itemNames -> {
-					List<String> registryNames = (List<String>) itemNames;
-					return registryNames != null && registryNames.stream().allMatch(itemName -> itemName.matches(REGISTRY_NAME_MATCHER));
-				});
+				.define("nonStackableItems", this::getDefaultNonStackableList, itemNames -> itemNames instanceof List<?> registryNames
+						&& registryNames.stream().allMatch(itemName -> itemName instanceof String s && RegistryHelper.isValidRegistryName(s)));
 		builder.pop();
 	}
 

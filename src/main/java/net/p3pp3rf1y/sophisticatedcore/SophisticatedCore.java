@@ -4,6 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.data.loading.DatagenModLoader;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -13,7 +14,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLConfig;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.p3pp3rf1y.sophisticatedcore.client.ClientEventHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.CommonEventHandler;
 import net.p3pp3rf1y.sophisticatedcore.data.DataGenerators;
@@ -34,7 +37,13 @@ public class SophisticatedCore {
 	@SuppressWarnings("java:S1118") // needs to be public for mod to work
 	public SophisticatedCore() {
 		networkProtocolVersion = ModLoadingContext.get().getActiveContainer().getModInfo().getVersion().toString();
-		ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
+		String commonConfigFile = MOD_ID + "-common.toml";
+		// FML loads and starts watching COMMON configs after mod construction.
+		if (!DatagenModLoader.isRunningDataGen()) {
+			Config.prepareCommonConfig(FMLPaths.CONFIGDIR.get().resolve(commonConfigFile),
+					FMLPaths.GAMEDIR.get().resolve(FMLConfig.defaultConfigPath()).resolve(commonConfigFile));
+		}
+		ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC, commonConfigFile);
 		ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
 		commonEventHandler.registerHandlers();
 		if (FMLEnvironment.dist == Dist.CLIENT) {

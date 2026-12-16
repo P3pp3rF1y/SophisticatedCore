@@ -306,5 +306,7 @@
    "tooltip.sophisticatedcore.linked_storage.primary": "Main Linked",
     "tooltip.sophisticatedcore.linked_storage.secondary": "Linked",
     "tooltip.sophisticatedcore.linked_storage.primary_named": "%s (%s)",
-    "tooltip.sophisticatedcore.linked_storage.secondary_named": "%s (%s)"
+    "tooltip.sophisticatedcore.linked_storage.secondary_named": "%s (%s)",
+  "sophisticatedcore.configuration.disabledItems": "Disabled Mod Items",
+  "sophisticatedcore.configuration.disabledItems.tooltip": "List item registry IDs to disable in recipes and hide from creative tabs. Unlisted items stay enabled.\nExample: sophisticatedbackpacks:smelting_upgrade"
 }

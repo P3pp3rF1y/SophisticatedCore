@@ -72,7 +72,7 @@ public class ModFluids {
 	public static final RegistryObject<CreativeModeTab> CREATIVE_TAB = CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
 			.icon(() -> new ItemStack(XP_BUCKET.get())).title(Component.translatable("itemGroup.sophisticatedcore")).displayItems((featureFlags, output) -> {
 				output.accept(new ItemStack(XP_BUCKET.get()));
-				if (Config.COMMON.enabledItems.isItemEnabled(ModItems.ENDER_LINKER.get())) {
+				if (Config.COMMON.disabledItems.isItemEnabled(ModItems.ENDER_LINKER.get())) {
 					output.accept(new ItemStack(ModItems.ENDER_LINKER.get()));
 				}
 			}).build());

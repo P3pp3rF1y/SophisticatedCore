@@ -30,7 +30,7 @@ public class ItemEnabledCondition implements ICondition {
 
 	@Override
 	public boolean test(IContext context) {
-		return Config.COMMON.enabledItems.isItemEnabled(itemRegistryName);
+		return Config.COMMON.disabledItems.isItemEnabled(itemRegistryName);
 	}
 
 	public static class Serializer implements IConditionSerializer<ItemEnabledCondition> {
