@@ -19,7 +19,7 @@ public record ItemEnabledCondition(ResourceLocation itemRegistryName) implements
 
 	@Override
 	public boolean test(IContext context) {
-		return Config.COMMON.enabledItems.isItemEnabled(itemRegistryName);
+		return Config.COMMON.disabledItems.isItemEnabled(itemRegistryName);
 	}
 
 	@Override

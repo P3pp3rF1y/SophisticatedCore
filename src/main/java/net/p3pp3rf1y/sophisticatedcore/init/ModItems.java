@@ -24,7 +24,7 @@ public final class ModItems {
 			() -> CreativeModeTab.builder().icon(() -> new ItemStack(ModFluids.XP_BUCKET.get())).title(Component.translatable("itemGroup.sophisticatedcore"))
 					.displayItems((featureFlags, output) -> {
 						output.accept(new ItemStack(ModFluids.XP_BUCKET.get()));
-						if (Config.COMMON.enabledItems.isItemEnabled(ENDER_LINKER.get())
+						if (Config.COMMON.disabledItems.isItemEnabled(ENDER_LINKER.get())
 								&& (ModList.get().isLoaded("sophisticatedbackpacks") || ModList.get().isLoaded("sophisticatedstorage"))) {
 							output.accept(new ItemStack(ENDER_LINKER.get()));
 						}
