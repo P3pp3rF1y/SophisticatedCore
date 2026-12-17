@@ -214,14 +214,4 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 		}
 		return recipe.placementInfo().ingredients();
 	}
-
-	private static ItemStack getResult(CraftingRecipe recipe) {
-		if (recipe instanceof ShapedRecipe shapedRecipe) {
-			return shapedRecipe.result.create();
-		}
-		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return shapelessRecipe.result.create();
-		}
-		return ItemStack.EMPTY;
-	}
 }

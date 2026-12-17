@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common;
 
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -51,11 +52,11 @@ public class RecipeViewerRecipeHelper {
 		}
 
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.result.create());
+			return Optional.ofNullable(shapelessRecipe.result()).map(ItemStackTemplate::create);
 		}
 
 		if (recipe instanceof IWrapperRecipe<?> wrapperRecipe && wrapperRecipe.getCompose() instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.result.create());
+			return getShapelessResult(shapelessRecipe);
 		}
 
 		return Optional.empty();
