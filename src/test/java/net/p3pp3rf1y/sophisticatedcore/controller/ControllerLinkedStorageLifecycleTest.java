@@ -392,6 +392,27 @@ class ControllerLinkedStorageLifecycleTest {
 	}
 
 	@Test
+	void getStorageMemberPositionsIncludesOnlyThisControllersConnectedLinkedGroupMembers() {
+		TestController controller = new TestController();
+		TestController otherController = new TestController();
+		UUID sharedGroup = UUID.randomUUID();
+		BlockPos unconnectedMember = new BlockPos(10, 0, 0);
+		load(controller, savedGroup(sharedGroup, FIRST, List.of(FIRST, SECOND), 4));
+		load(otherController, savedGroup(sharedGroup, unconnectedMember, List.of(unconnectedMember), 4));
+
+		List<BlockPos> members = controller.members(FIRST);
+		List<BlockPos> membersFromSecondary = controller.members(SECOND);
+		List<BlockPos> unconnectedMembers = controller.members(unconnectedMember);
+
+		assertEquals(List.of(FIRST, SECOND), members);
+		assertEquals(members, membersFromSecondary);
+		assertTrue(unconnectedMembers.isEmpty());
+		assertFalse(controller.isStorageConnected(unconnectedMember));
+		assertEquals(List.of(FIRST), controller.getStoragePositions());
+		assertEquals(List.of(unconnectedMember), otherController.members(unconnectedMember));
+	}
+
+	@Test
 	void addStorageMakesNewGroupMemberAvailableWhileAnchorIsOffline() {
 		TestController controller = new TestController();
 		ServerLevel level = mock(ServerLevel.class);
