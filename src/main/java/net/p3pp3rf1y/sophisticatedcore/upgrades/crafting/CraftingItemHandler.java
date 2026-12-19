@@ -83,8 +83,8 @@ public class CraftingItemHandler extends TransientCraftingContainer {
 	@Override
 	public void setItem(int index, ItemStack stack) {
 		InventoryHelper.set(supplyInventory.get(), index, ItemResource.of(stack), stack.getCount());
-		onCraftingMatrixChanged.accept(this);
 		itemsInitialized = false;
+		onCraftingMatrixChanged.accept(this);
 	}
 
 	@Override
