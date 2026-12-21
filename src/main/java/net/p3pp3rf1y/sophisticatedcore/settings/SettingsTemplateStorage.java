@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
-//TODO after 1.22 remove support for legacy UUID deserialization via strings
 public class SettingsTemplateStorage extends SavedData {
 	private static final SavedDataType<SettingsTemplateStorage> TYPE = new SavedDataType<>(
 			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "settings_templates"), SettingsTemplateStorage::new,

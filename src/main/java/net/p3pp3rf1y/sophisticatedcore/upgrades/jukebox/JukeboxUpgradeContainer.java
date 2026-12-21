@@ -25,7 +25,7 @@ public class JukeboxUpgradeContainer extends UpgradeContainerBase<JukeboxUpgrade
 				if (upgradeWrapper.isPlaying() && finalSlot == upgradeWrapper.getDiscSlotActive()) {
 					upgradeWrapper.stop(player);
 				}
-			}, slot, -100, -100) {
+			}, slot, -100, -100, Slot.Section.EQUIPMENT) {
 			});
 		}
 	}

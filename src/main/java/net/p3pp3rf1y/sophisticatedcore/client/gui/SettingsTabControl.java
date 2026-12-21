@@ -3,6 +3,7 @@ package net.p3pp3rf1y.sophisticatedcore.client.gui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
@@ -118,7 +119,7 @@ public abstract class SettingsTabControl<C extends AbstractContainerScreen<?>, T
 	}
 
 	@Override
-	public NarrationPriority narrationPriority() {
+	public NarrationPriority narrationPriority(NarrationTrigger narrationTrigger) {
 		return NarrationPriority.NONE;
 	}
 

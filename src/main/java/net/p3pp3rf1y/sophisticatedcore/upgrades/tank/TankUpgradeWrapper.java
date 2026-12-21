@@ -7,8 +7,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.TransferPreconditions;
@@ -16,7 +16,6 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -90,7 +89,6 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 				inventory.setStackInSlot(slot, stack, tx);
 			}
 		};
-		inventory.migrateLegacyContents();
 	}
 
 	public static SimpleFluidContent getContents(ItemStack upgrade) {
@@ -133,7 +131,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 	}
 
 	private int getMaxInOut() {
-		return (int) Math.max(FluidType.BUCKET_VOLUME, upgradeItem.getTankUpgradeConfig().maxInputOutput.get() * storageWrapper.getNumberOfSlotRows()
+		return (int) Math.max(FluidInstance.BUCKET_VOLUME, upgradeItem.getTankUpgradeConfig().maxInputOutput.get() * storageWrapper.getNumberOfSlotRows()
 				* upgradeItem.getAdjustedStackMultiplier(storageWrapper));
 	}
 
@@ -334,20 +332,6 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		private void setComponentContents(ItemContainerContents componentContents) {
 			this.componentContents = componentContents;
 			setStacks(getInitialStacks(componentContents));
-		}
-
-		private void migrateLegacyContents() {
-			for (int slot = INPUT_SLOT; slot <= OUTPUT_SLOT; slot++) {
-				ItemStack stack = getStackInSlot(slot);
-				if (!stack.isEmpty() && !containers.isItemValid(slot, stack)) {
-					try (Transaction tx = Transaction.openRoot()) {
-						int inserted = insert(slot + 2, ItemResource.of(stack), stack.getCount(), tx);
-						if (inserted > 0 && extract(slot, ItemResource.of(stack), inserted, tx) == inserted) {
-							tx.commit();
-						}
-					}
-				}
-			}
 		}
 
 		public void setStackInSlot(int slot, ItemStack stack) {

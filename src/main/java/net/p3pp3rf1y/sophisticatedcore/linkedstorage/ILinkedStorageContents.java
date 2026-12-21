@@ -7,6 +7,10 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import java.util.UUID;
 
 public interface ILinkedStorageContents extends IStorageSavedData {
+	default boolean isDetached() {
+		return false;
+	}
+
 	UUID groupId();
 
 	default ContainerContents contents() {

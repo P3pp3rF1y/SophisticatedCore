@@ -13,9 +13,8 @@ public class FluidTooltipHelper {
 	private FluidTooltipHelper() {
 	}
 
-	@SuppressWarnings("deprecation")
 	public static boolean isExperience(FluidStack fluid) {
-		return !fluid.isEmpty() && fluid.getFluid().is(ModFluids.EXPERIENCE_TAG);
+		return !fluid.isEmpty() && fluid.is(holder -> holder.is(ModFluids.EXPERIENCE_TAG));
 	}
 
 	public static String formatAmount(FluidStack fluid, int amount) {
@@ -34,15 +33,17 @@ public class FluidTooltipHelper {
 	}
 
 	public static MutableComponent getFluidTooltip(FluidStack fluid, String fluidTranslation) {
-		return Component.translatable(isExperience(fluid) ? STORAGE_TOOLTIP_PREFIX + ".fluid_xp" : fluidTranslation,
-				Component.literal(isExperience(fluid) ? formatAmount(fluid, fluid.getAmount()) : CountAbbreviator.abbreviate(fluid.getAmount()))
-						.withStyle(ChatFormatting.GRAY),
-				Component.translatable(fluid.getFluidType().getDescriptionId(fluid)).withStyle(ChatFormatting.BLUE)).withStyle(ChatFormatting.GRAY);
+		return Component
+				.translatable(isExperience(fluid) ? STORAGE_TOOLTIP_PREFIX + ".fluid_xp" : fluidTranslation,
+						Component.literal(isExperience(fluid) ? formatAmount(fluid, fluid.getAmount()) : CountAbbreviator.abbreviate(fluid.getAmount()))
+								.withStyle(ChatFormatting.GRAY),
+						Component.translatable(fluid.getDescriptionId()).withStyle(ChatFormatting.BLUE))
+				.withStyle(ChatFormatting.GRAY);
 	}
 
 	public static MutableComponent getFluidTooltip(FluidStack fluid, int capacity) {
 		return Component.translatable(STORAGE_TOOLTIP_PREFIX + (isExperience(fluid) ? ".fluid_xp_with_capacity" : ".fluid_with_capacity"),
 				formatAmount(fluid, fluid.getAmount()), formatAmount(fluid, capacity),
-				Component.translatable(fluid.getFluidType().getDescriptionId(fluid)).withStyle(ChatFormatting.BLUE)).withStyle(ChatFormatting.GRAY);
+				Component.translatable(fluid.getDescriptionId()).withStyle(ChatFormatting.BLUE)).withStyle(ChatFormatting.GRAY);
 	}
 }

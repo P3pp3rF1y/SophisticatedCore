@@ -17,7 +17,6 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.util.CodecHelper;
 
 import java.util.*;
-//TODO after 1.22 remove support for legacy UUID deserialization via strings
 public class MountedStorageData extends SavedData implements IStorageSavedData {
 	private static final SavedDataType<MountedStorageData> TYPE = new SavedDataType<>(
 			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "mounted_storage"), MountedStorageData::new,

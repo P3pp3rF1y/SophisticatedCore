@@ -141,7 +141,7 @@ class EnderLinkerItemIntegrationTest {
 		singleItemOnly = params.singleItemOnly();
 		linker.setCount(params.linkerCount());
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideStackedOnOther(linker, slot, ClickAction.SECONDARY, player);
 
@@ -156,7 +156,7 @@ class EnderLinkerItemIntegrationTest {
 		singleItemOnly = params.singleItemOnly();
 		linker.setCount(params.linkerCount());
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideOtherStackedOnMe(linker, endpoint, slot, ClickAction.SECONDARY, player, carriedAccess);
 
@@ -172,7 +172,7 @@ class EnderLinkerItemIntegrationTest {
 		linker.setCount(params.linkerCount());
 		bindLinker();
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideStackedOnOther(linker, slot, ClickAction.SECONDARY, player);
 
@@ -188,7 +188,7 @@ class EnderLinkerItemIntegrationTest {
 		linker.setCount(params.linkerCount());
 		bindLinker();
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideOtherStackedOnMe(linker, endpoint, slot, ClickAction.SECONDARY, player, carriedAccess);
 
@@ -201,7 +201,7 @@ class EnderLinkerItemIntegrationTest {
 	void overrideOtherStackedOnMePreservesLinkedEndpointInConsumedLinkerSlot() {
 		bindLinker();
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 		// Inventory insertion can reuse the empty linker slot.
 		Mockito.when(inventory.add(Mockito.any(ItemStack.class))).thenAnswer(invocation -> {
 			slot.set(invocation.getArgument(0, ItemStack.class).copy());
@@ -226,7 +226,7 @@ class EnderLinkerItemIntegrationTest {
 		compatibility = rejection;
 		ItemStack originalEndpoint = endpoint.copy();
 		ItemStack originalLinker = linker.copy();
-		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideStackedOnOther(linker, slot, ClickAction.SECONDARY, player);
 
@@ -242,7 +242,7 @@ class EnderLinkerItemIntegrationTest {
 		compatibility = rejection;
 		ItemStack originalEndpoint = endpoint.copy();
 		ItemStack originalLinker = linker.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideOtherStackedOnMe(linker, endpoint, slot, ClickAction.SECONDARY, player, carriedAccess);
 
@@ -255,7 +255,7 @@ class EnderLinkerItemIntegrationTest {
 		bindLinker();
 		Mockito.when(inventory.add(Mockito.any(ItemStack.class))).thenReturn(false);
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideStackedOnOther(linker, slot, ClickAction.SECONDARY, player);
 
@@ -270,7 +270,7 @@ class EnderLinkerItemIntegrationTest {
 		bindLinker();
 		Mockito.when(inventory.add(Mockito.any(ItemStack.class))).thenReturn(false);
 		ItemStack originalEndpoint = endpoint.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideOtherStackedOnMe(linker, endpoint, slot, ClickAction.SECONDARY, player, carriedAccess);
 
@@ -286,7 +286,7 @@ class EnderLinkerItemIntegrationTest {
 		Mockito.when(player.level()).thenReturn(Mockito.mock(Level.class));
 		ItemStack originalEndpoint = endpoint.copy();
 		ItemStack originalLinker = linker.copy();
-		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideStackedOnOther(linker, slot, ClickAction.SECONDARY, player);
 
@@ -302,7 +302,7 @@ class EnderLinkerItemIntegrationTest {
 		Mockito.when(player.level()).thenReturn(Mockito.mock(Level.class));
 		ItemStack originalEndpoint = endpoint.copy();
 		ItemStack originalLinker = linker.copy();
-		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0);
+		Slot slot = new Slot(new SimpleContainer(linker), 0, 0, 0, Slot.Section.CONTAINER);
 
 		boolean handled = linkerItem.overrideOtherStackedOnMe(linker, endpoint, slot, ClickAction.SECONDARY, player, carriedAccess);
 

@@ -47,7 +47,7 @@ class LinkedStorageEndpointAccessProvidersTest {
 		when(endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)).thenReturn(new LinkedStorageEndpointData(groupId, endpointId));
 		when(menu.stillValid(player)).thenReturn(true);
 		when(menu.getTotalSlotsNumber()).thenReturn(1);
-		when(menu.getSlot(0)).thenReturn(new Slot(new SimpleContainer(endpoint), 0, 0, 0));
+		when(menu.getSlot(0)).thenReturn(new Slot(new SimpleContainer(endpoint), 0, 0, 0, Slot.Section.CONTAINER));
 		reference = new ItemStackReference(menu.containerId, 0, "", "");
 	}
 
@@ -137,7 +137,7 @@ class LinkedStorageEndpointAccessProvidersTest {
 	@Test
 	void hasGroupEndpointRejectsUnrelatedReferencedItemDespiteOtherEndpointInMenu() {
 		when(menu.getTotalSlotsNumber()).thenReturn(2);
-		when(menu.getSlot(1)).thenReturn(new Slot(new SimpleContainer(ItemStack.EMPTY), 0, 0, 0));
+		when(menu.getSlot(1)).thenReturn(new Slot(new SimpleContainer(ItemStack.EMPTY), 0, 0, 0, Slot.Section.CONTAINER));
 		reference = new ItemStackReference(menu.containerId, 1, "", "");
 
 		boolean allowed = LinkedStorageEndpointAccessProviders.hasGroupEndpoint(player, manager, groupId, reference);

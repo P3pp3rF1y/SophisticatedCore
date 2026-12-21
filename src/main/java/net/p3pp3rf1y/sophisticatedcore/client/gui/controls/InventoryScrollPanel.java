@@ -3,6 +3,7 @@ package net.p3pp3rf1y.sophisticatedcore.client.gui.controls;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -46,12 +47,14 @@ public class InventoryScrollPanel extends ScrollPanel {
 	}
 
 	@Override
-	protected void drawBackground(GuiGraphicsExtractor guiGraphics, float partialTick) {
+	protected void drawBackground(GuiGraphicsExtractor guiGraphics) {
 		screen.drawSlotBg(guiGraphics, screen.getVisibleSlotsCount());
 	}
 
 	@Override
-	protected void drawPanel(GuiGraphicsExtractor guiGraphics, int entryRight, int relativeY, int mouseX, int mouseY) {
+	protected void drawPanel(GuiGraphicsExtractor guiGraphics, int entryRight, int relativeY) {
+		int mouseX = guiGraphics.mouseX();
+		int mouseY = guiGraphics.mouseY();
 		Matrix3x2fStack pose = guiGraphics.pose();
 		pose.pushMatrix();
 		pose.translate(screen.getLeftX(), screen.getTopY());
@@ -99,7 +102,7 @@ public class InventoryScrollPanel extends ScrollPanel {
 	}
 
 	@Override
-	public NarrationPriority narrationPriority() {
+	public NarrationPriority narrationPriority(NarrationTrigger narrationTrigger) {
 		return NarrationPriority.NONE;
 	}
 

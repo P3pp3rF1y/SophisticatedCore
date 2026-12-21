@@ -8,8 +8,8 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -199,7 +199,7 @@ public abstract class TankContainerHandler {
 		FluidStack contents = getContents();
 		if (!contents.isEmpty() && isValidFluidHandler(fluidHandler, true)) {
 			FluidResource resource = FluidResource.of(contents);
-			int filled = fluidHandler.insert(resource, Math.min(FluidType.BUCKET_VOLUME, contents.getAmount()), tx);
+			int filled = fluidHandler.insert(resource, Math.min(FluidInstance.BUCKET_VOLUME, contents.getAmount()), tx);
 			if (filled <= 0) {
 				return 0;
 			}
@@ -213,8 +213,8 @@ public abstract class TankContainerHandler {
 		if (isValidFluidHandler(fluidHandler, false)) {
 			FluidResource resource = contents.isEmpty() ? fluidHandler.getResource(0) : FluidResource.of(contents);
 			int extracted = contents.isEmpty()
-					? fluidHandler.extract(resource, FluidType.BUCKET_VOLUME, tx)
-					: fluidHandler.extract(resource, Math.min(FluidType.BUCKET_VOLUME, getTankCapacity() - contents.getAmount()), tx);
+					? fluidHandler.extract(resource, FluidInstance.BUCKET_VOLUME, tx)
+					: fluidHandler.extract(resource, Math.min(FluidInstance.BUCKET_VOLUME, getTankCapacity() - contents.getAmount()), tx);
 			return extracted <= 0 ? 0 : insert(resource, extracted, tx, true);
 		}
 		return 0;

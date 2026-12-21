@@ -9,9 +9,8 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 
 import java.util.function.Supplier;
@@ -20,8 +19,8 @@ public class ModFluids {
 	private ModFluids() {
 	}
 
-	private static BaseFlowingFluid.Properties fluidProperties() {
-		return new BaseFlowingFluid.Properties(XP_FLUID_TYPE, XP_STILL, XP_FLOWING).bucket(XP_BUCKET);
+	private static Fluid.Properties fluidProperties() {
+		return Fluid.Properties.of().descriptionId("fluid_type.sophisticatedcore.experience").lightEmission(10).bucketItem(XP_BUCKET.key());
 	}
 
 	public static final Identifier EXPERIENCE_TAG_NAME = Identifier.fromNamespaceAndPath("c", "experience");
@@ -29,19 +28,13 @@ public class ModFluids {
 	public static final TagKey<Fluid> EXPERIENCE_TAG = TagKey.create(Registries.FLUID, EXPERIENCE_TAG_NAME);
 	public static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, SophisticatedCore.MOD_ID);
 
-	public static final DeferredRegister<FluidType> FLUID_TYPES = DeferredRegister.create(NeoForgeRegistries.FLUID_TYPES, SophisticatedCore.MOD_ID);
-	public static final Supplier<FlowingFluid> XP_STILL = FLUIDS.register("xp_still", () -> new BaseFlowingFluid.Source(fluidProperties()));
-
-	public static final Supplier<FlowingFluid> XP_FLOWING = FLUIDS.register("xp_flowing", () -> new BaseFlowingFluid.Flowing(fluidProperties()));
-	public static final Supplier<FluidType> XP_FLUID_TYPE = FLUID_TYPES.register("experience",
-			() -> new FluidType(FluidType.Properties.create().lightLevel(10).density(800).viscosity(1500)));
+	public static final Supplier<FlowingFluid> XP_STILL = FLUIDS.register("xp_still", () -> new BaseFlowingFluid(fluidProperties(), null));
 
 	public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(SophisticatedCore.MOD_ID);
-	public static final Supplier<Item> XP_BUCKET = ITEMS.registerItem("xp_bucket", properties -> new BucketItem(XP_STILL.get(), properties.stacksTo(1)));
+	public static final DeferredItem<Item> XP_BUCKET = ITEMS.registerItem("xp_bucket", properties -> new BucketItem(XP_STILL.get(), properties.stacksTo(1)));
 
 	public static void registerHandlers(IEventBus modBus) {
 		FLUIDS.register(modBus);
-		FLUID_TYPES.register(modBus);
 		ITEMS.register(modBus);
 	}
 }

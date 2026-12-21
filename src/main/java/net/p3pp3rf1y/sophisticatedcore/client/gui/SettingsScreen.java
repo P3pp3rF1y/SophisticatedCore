@@ -2,13 +2,16 @@ package net.p3pp3rf1y.sophisticatedcore.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -29,7 +32,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -38,6 +43,8 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	public static final Predicate<ItemStack> MATCH_ALL_FILTER = stack -> true;
 	private StorageSettingsTabControlBase settingsTabControl;
 	private InventoryScrollPanel inventoryScrollPanel = null;
+	private final Map<Slot, SlotWidget> slotWidgets = new IdentityHashMap<>();
+	private List<SlotWidget> orderedSlotWidgets = List.of();
 	private TemplatePersistanceControl templatePersistanceControl = null;
 	private StorageBackgroundProperties storageBackgroundProperties;
 	private boolean mouseDragHandledByOther = false;
@@ -144,6 +151,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 		templatePersistanceControl = initializeTemplatePersistanceControl();
 		addWidget(settingsTabControl);
 		addWidget(templatePersistanceControl);
+		updateSlotWidgets(false);
 	}
 
 	private TemplatePersistanceControl initializeTemplatePersistanceControl() {
@@ -166,9 +174,12 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+	public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+		int mouseX = guiGraphics.mouseX();
+		int mouseY = guiGraphics.mouseY();
+		float partialTicks = guiGraphics.partialTicks();
 		menu.detectSettingsChangeAndReload();
-		super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks);
+		super.extractBackground(guiGraphics);
 		settingsTabControl.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
 		extractBg(guiGraphics, partialTicks, mouseX, mouseY);
 	}
@@ -182,24 +193,34 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	}
 
 	@Override
-	public void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+	public void extractContents(GuiGraphicsExtractor guiGraphics) {
+		updateSlotWidgets(false);
+		int mouseX = guiGraphics.mouseX();
+		int mouseY = guiGraphics.mouseY();
+		float partialTicks = guiGraphics.partialTicks();
 		for (var widget : renderables) {
-			widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+			widget.extractRenderState(guiGraphics);
 		}
 		templatePersistanceControl.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(leftPos, topPos);
-		extractLabels(guiGraphics, mouseX, mouseY);
+		extractLabels(guiGraphics);
 		guiGraphics.pose().popMatrix();
+		SlotWidget focused = getLogicallyFocusedSlotWidget();
+		if (focused != null && focused.isActive()) {
+			guiGraphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("container/slot_highlight_front"), focused.getX() - 3,
+					focused.getY() - 3, 24, 24);
+		}
+		extractTooltip(guiGraphics, mouseX, mouseY);
 	}
 
 	@Override
-	protected void extractLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+	protected void extractLabels(GuiGraphicsExtractor guiGraphics) {
 		extractSettingsTitle(guiGraphics);
 		guiGraphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, ARGB.opaque(4210752), false);
 		if (inventoryScrollPanel == null) {
-			extractStorageInventorySlots(guiGraphics, mouseX, mouseY, true);
+			extractStorageInventorySlots(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), true);
 		}
 	}
 
@@ -237,7 +258,6 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 		}
 	}
 
-	@Override
 	protected void extractSlot(GuiGraphicsExtractor guiGraphics, Slot slot, int mouseX, int mouseY) {
 		ItemStack itemstack = slot.getItem() != ItemStack.EMPTY
 				? slot.getItem()
@@ -249,7 +269,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 			} else {
 				Identifier icon = slot.getNoItemIcon();
 				if (icon != null) {
-					guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, slot.x, slot.y, 16, 16);
+					guiGraphics.blitSprite(GuiPipeline.TEXTURED, icon, slot.x, slot.y, 16, 16);
 				}
 			}
 		}
@@ -257,12 +277,14 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 		settingsTabControl.extractSlotStackOverlay(guiGraphics, slot, isTemplateLoadHovered());
 	}
 
-	@Override
 	protected void extractTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
 		extractSettingsTitleTooltip(guiGraphics, mouseX, mouseY);
 		settingsTabControl.extractTooltip(this, guiGraphics, mouseX, mouseY);
 		templatePersistanceControl.extractTooltip(this, guiGraphics, mouseX, mouseY);
-		super.extractTooltip(guiGraphics, mouseX, mouseY);
+		Slot slot = getHoveredSlot(mouseX, mouseY);
+		if (slot != null && slot.hasItem() && menu.getCarried().isEmpty()) {
+			guiGraphics.setTooltipForNextFrame(font, slot.getItem(), mouseX, mouseY);
+		}
 		if (GuiHelper.DEBUG_RENDER_EXCLUSION_AREAS) {
 			GuiHelper.renderDebugExclusionArea(guiGraphics, new Rect2i(leftPos, topPos, imageWidth, imageHeight), 0xFFFFFFFF);
 			getExtendedControlsRectangles().forEach(area -> GuiHelper.renderDebugExclusionArea(guiGraphics, area, 0xFFFF40FF));
@@ -273,12 +295,10 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 		return templatePersistanceControl.isTemplateLoadHovered();
 	}
 
-	@SuppressWarnings("java:S2589") // slot can actually be null despite being marked non null
 	@Override
-	protected void slotClicked(Slot slot, int slotId, int mouseButton, ContainerInput type) {
-		// noinspection ConstantConditions
-		if (slot != null) {
-			settingsTabControl.handleSlotClick(slot, mouseButton);
+	protected void slotClicked(@Nullable SlotWidget widget, int slotId, int mouseButton, ContainerInput type) {
+		if (widget != null && widget.isActive() && isSlotVisible(widget.slot())) {
+			settingsTabControl.handleSlotClick(widget.slot(), mouseButton);
 		}
 	}
 
@@ -306,6 +326,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		for (GuiEventListener child : children()) {
 			if (child.isMouseOver(mouseX, mouseY) && child.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+				updateSlotWidgets(false);
 				return true;
 			}
 		}
@@ -314,10 +335,77 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 
 	@Nullable
 	@Override
+	protected SlotWidget getHoveredSlot() {
+		double mouseX = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
+		double mouseY = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
+		return slotWidgets.get(getHoveredSlot(mouseX, mouseY));
+	}
+
+	@Override
+	protected void updateSlotWidgets() {
+		updateSlotWidgets(true);
+	}
+
+	private void updateSlotWidgets(boolean forceSlotGroupRegistration) {
+		boolean layoutChanged = orderedSlotWidgets.size() != menu.ghostSlots.size();
+		for (int i = 0; !layoutChanged && i < menu.ghostSlots.size(); i++) {
+			Slot slot = menu.ghostSlots.get(i);
+			SlotWidget widget = orderedSlotWidgets.get(i);
+			layoutChanged = widget.slot() != slot || widget.getX() != leftPos + slot.x - 1 || widget.getY() != topPos + slot.y - 1;
+		}
+		if (layoutChanged) {
+			Map<Slot, SlotWidget> currentWidgets = new IdentityHashMap<>();
+			List<SlotWidget> widgets = new ArrayList<>(menu.ghostSlots.size());
+			for (Slot slot : menu.ghostSlots) {
+				SlotWidget widget = slotWidgets.get(slot);
+				if (widget == null) {
+					widget = new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, SlotWidget.defaultTooltip(minecraft));
+				}
+				widget.updateX(leftPos);
+				widget.setY(topPos + slot.y - 1);
+				currentWidgets.put(slot, widget);
+				widgets.add(widget);
+			}
+			slotWidgets.clear();
+			slotWidgets.putAll(currentWidgets);
+			orderedSlotWidgets = widgets;
+		}
+		if (layoutChanged || forceSlotGroupRegistration) {
+			SlotWidget focused = getLogicallyFocusedSlotWidget();
+			List<SlotWidget> visibleWidgets = new ArrayList<>(orderedSlotWidgets.size());
+			for (SlotWidget widget : orderedSlotWidgets) {
+				boolean visible = isSlotVisible(widget.slot());
+				widget.setVisible(visible);
+				if (visible) {
+					visibleWidgets.add(widget);
+				} else {
+					widget.setFocused(false);
+				}
+			}
+			quickCraftSlots.removeIf(widget -> !slotWidgets.containsKey(widget.slot()) || !widget.isActive());
+			setSlotWidgets(visibleWidgets);
+			if (focused != null && focused.isActive() && visibleWidgets.contains(focused)) {
+				children().stream().filter(SlotGroup.class::isInstance).map(SlotGroup.class::cast).filter(group -> group.children().contains(focused))
+						.findFirst().ifPresent(group -> ComponentPath.path(focused, group, this).applyFocus(true));
+			}
+		}
+	}
+
+	@Nullable
+	private SlotWidget getLogicallyFocusedSlotWidget() {
+		ComponentPath path = getCurrentFocusPath();
+		return path != null && path.leafComponent() instanceof SlotWidget widget ? widget : null;
+	}
+
+	private boolean isSlotVisible(Slot slot) {
+		return slot.y >= 18 && slot.y + 16 <= 18 + getStorageInventoryHeight(getNumberOfVisibleRows());
+	}
+
+	@Nullable
 	protected Slot getHoveredSlot(double mouseX, double mouseY) {
 		for (int i = 0; i < menu.ghostSlots.size(); ++i) {
 			Slot slot = menu.ghostSlots.get(i);
-			if (isHovering(slot, mouseX, mouseY) && slot.isActive()) {
+			if (isSlotVisible(slot) && isMouseOverSlot(slot, mouseX, mouseY) && slot.isActive()) {
 				return slot;
 			}
 		}
@@ -326,9 +414,8 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	}
 
 	@Override
-	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeftIn, int guiTopIn) {
-		return (mouseX < guiLeftIn || mouseY < guiTopIn || mouseX >= guiLeftIn + imageWidth || mouseY >= guiTopIn + imageHeight)
-				&& hasClickedOutsideOfSettings(mouseX, mouseY);
+	protected boolean hasClickedOutside(double mouseX, double mouseY) {
+		return super.hasClickedOutside(mouseX, mouseY) && hasClickedOutsideOfSettings(mouseX, mouseY);
 	}
 
 	private boolean hasClickedOutsideOfSettings(double mouseX, double mouseY) {
@@ -376,7 +463,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 
 	@Override
 	public boolean isMouseOverSlot(Slot slot, double mouseX, double mouseY) {
-		return isHovering(slot, mouseX, mouseY);
+		return isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY);
 	}
 
 	@Override
@@ -433,14 +520,13 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 			InputConstants.Key mouseKey = InputConstants.Type.MOUSE.getOrCreate(event.button());
 			boolean flag = this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey);
 			Slot slot = this.getHoveredSlot(event.x(), event.y());
-			this.doubleclick = this.lastClickSlot == slot && doubleClicked;
+			SlotWidget widget = slotWidgets.get(slot);
+			this.doubleclick = this.lastClickSlotWidget == widget && doubleClicked;
 			this.skipNextRelease = false;
 			if (event.button() != InputConstants.MOUSE_BUTTON_LEFT && event.button() != InputConstants.MOUSE_BUTTON_RIGHT && !flag) {
-				this.checkHotbarMouseClicked(event);
+				this.checkHotbarSwap(keyMapping -> keyMapping.matchesMouse(event));
 			} else {
-				int i = this.leftPos;
-				int j = this.topPos;
-				boolean flag1 = this.hasClickedOutside(event.x(), event.y(), i, j);
+				boolean flag1 = this.hasClickedOutside(event.x(), event.y());
 				if (slot != null) {
 					flag1 = false;
 				}
@@ -454,10 +540,10 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 					k = -999;
 				}
 
-				if (k != -1 && !this.isQuickCrafting) {
+				if (k != -1 && !this.isQuickCrafting()) {
 					if (this.menu.getCarried().isEmpty()) {
 						if (this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey)) {
-							this.slotClicked(slot, k, getContainerClickButton(event.button()), ContainerInput.CLONE);
+							this.slotClicked(widget, k, getContainerClickButton(event.button()), ContainerInput.CLONE);
 						} else {
 							boolean flag2 = k != -999 && event.hasShiftDown();
 							ContainerInput clicktype = ContainerInput.PICKUP;
@@ -468,13 +554,13 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 								clicktype = ContainerInput.THROW;
 							}
 
-							this.slotClicked(slot, k, getContainerClickButton(event.button()), clicktype);
+							this.slotClicked(widget, k, getContainerClickButton(event.button()), clicktype);
 						}
 
 						this.skipNextRelease = true;
 					} else {
-						this.isQuickCrafting = true;
-						this.quickCraftingButton = event.button();
+						this.setQuickCrafting(true);
+						this.quickCraftingButton = getContainerClickButton(event.button());
 						this.quickCraftSlots.clear();
 						if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 							this.quickCraftingType = 0;
@@ -487,7 +573,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 				}
 			}
 
-			this.lastClickSlot = slot;
+			this.lastClickSlotWidget = widget;
 			return true;
 		}
 	}
@@ -502,15 +588,19 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	}
 
 	private boolean containerEventHandlerMouseClicked(MouseButtonEvent event, boolean doubleClicked) {
-		return getChildAt(event.x(), event.y()).map(child -> {
-			if (child.mouseClicked(event, doubleClicked)) {
-				setFocused(child);
-				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-					setDragging(true);
-				}
-				return true;
+		for (GuiEventListener child : children()) {
+			if (child instanceof SlotGroup || !child.isMouseOver(event.x(), event.y())) {
+				continue;
 			}
-			return false;
-		}).orElse(false);
+			if (!child.mouseClicked(event, doubleClicked)) {
+				return false;
+			}
+			setFocused(child);
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+				setDragging(true);
+			}
+			return true;
+		}
+		return false;
 	}
 }

@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.screens.Screen;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
@@ -38,6 +39,10 @@ public abstract class WidgetBase implements Renderable, GuiEventListener, Narrat
 	}
 
 	@Override
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+		extractRenderState(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
+	}
+
 	public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
 		if (!visible || !renderInDefaultPass) {
 			return;
@@ -59,7 +64,7 @@ public abstract class WidgetBase implements Renderable, GuiEventListener, Narrat
 	}
 
 	@Override
-	public NarrationPriority narrationPriority() {
+	public NarrationPriority narrationPriority(NarrationTrigger narrationTrigger) {
 		return isHovered ? NarrationPriority.HOVERED : NarrationPriority.NONE;
 	}
 

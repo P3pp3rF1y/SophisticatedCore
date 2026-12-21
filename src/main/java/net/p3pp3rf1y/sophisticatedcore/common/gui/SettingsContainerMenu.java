@@ -311,7 +311,7 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 
 		public ViewOnlyStorageInventorySlot(ResourceHandler<ItemResource> inventoryHandler, int slotIndex) {
 			super(inventoryHandler, (index, resource, amount) -> {
-				/* noop */}, slotIndex, 0, 0);
+				/* noop */}, slotIndex, 0, 0, Section.CONTAINER);
 			this.slotIndex = slotIndex;
 		}
 

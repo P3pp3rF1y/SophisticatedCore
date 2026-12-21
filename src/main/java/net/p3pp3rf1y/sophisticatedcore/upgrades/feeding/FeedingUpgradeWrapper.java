@@ -1,7 +1,12 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.feeding;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -14,10 +19,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
+import net.p3pp3rf1y.sophisticatedcore.network.EmitConsumableClientParticlesAndSoundsPayload;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IFilteredUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
@@ -95,11 +102,18 @@ public class FeedingUpgradeWrapper extends UpgradeWrapperBase<FeedingUpgradeWrap
 			singleItemCopy.setCount(1);
 
 			if (singleItemCopy.use(level, player, InteractionHand.MAIN_HAND) == InteractionResult.CONSUME) {
+				if (player instanceof ServerPlayer serverPlayer) {
+					PacketDistributor.sendToPlayer(serverPlayer, new EmitConsumableClientParticlesAndSoundsPayload(singleItemCopy.copy()));
+				}
 				stack.shrink(1);
 				inventory.setStackInSlot(slot, stack);
 
 				ItemStack resultItem = EventHooks.onItemUseFinish(player, singleItemCopy.copy(), 0,
 						singleItemCopy.getItem().finishUsingItem(singleItemCopy, level, player));
+				if (player instanceof ServerPlayer serverPlayer) {
+					serverPlayer.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.PLAYER_BURP), player.getSoundSource(), player.getX(),
+							player.getY(), player.getZ(), 0.5F, Mth.randomBetween(player.getRandom(), 0.9F, 1.0F), player.getRandom().nextLong()));
+				}
 				if (!resultItem.isEmpty()) {
 					int inserted = InventoryHelper.insert(inventory, ItemResource.of(resultItem), resultItem.getCount());
 					if (inserted < resultItem.getCount()) {

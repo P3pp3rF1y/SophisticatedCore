@@ -47,7 +47,7 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 		TestItemHandler storageInventory = new TestItemHandler(1);
 		storageInventory.set(0, ItemResource.of(Items.STONE), 8);
 
-		List<Slot> slots = List.of(new Slot(craftingInventory, 0, 0, 0), new Slot(sourceInventory, 0, 0, 0),
+		List<Slot> slots = List.of(new Slot(craftingInventory, 0, 0, 0, Slot.Section.CONTAINER), new Slot(sourceInventory, 0, 0, 0, Slot.Section.CONTAINER),
 				new SlotSuppliedHandler(() -> storageInventory, 0, 0, 0));
 		for (int index = 0; index < slots.size(); index++) {
 			slots.get(index).index = index;
@@ -74,8 +74,8 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 	@Test
 	void setItemsWithStacksRejectsResultSlotWithoutRemovingItsContents() {
 		SimpleContainer inventory = new SimpleContainer(ItemStack.EMPTY, new ItemStack(Items.DIAMOND));
-		Slot gridSlot = new Slot(inventory, 0, 0, 0);
-		Slot resultSlot = new Slot(inventory, 1, 0, 0);
+		Slot gridSlot = new Slot(inventory, 0, 0, 0, Slot.Section.CONTAINER);
+		Slot resultSlot = new Slot(inventory, 1, 0, 0, Slot.Section.RESULT);
 		resultSlot.index = 1;
 		StorageContainerMenuBase<?> container = mock(StorageContainerMenuBase.class);
 		when(container.getTotalSlotsNumber()).thenReturn(2);
@@ -98,7 +98,8 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 	@Test
 	void validateSlotsRejectsOutputSource() {
 		SimpleContainer inventory = new SimpleContainer(3);
-		List<Slot> slots = List.of(new Slot(inventory, 0, 0, 0), new Slot(inventory, 1, 0, 0), new Slot(inventory, 2, 0, 0));
+		List<Slot> slots = List.of(new Slot(inventory, 0, 0, 0, Slot.Section.CONTAINER), new Slot(inventory, 1, 0, 0, Slot.Section.CONTAINER),
+				new Slot(inventory, 2, 0, 0, Slot.Section.CONTAINER));
 		for (int index = 0; index < slots.size(); index++) {
 			slots.get(index).index = index;
 		}
@@ -120,8 +121,8 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 	@Test
 	void validateSlotsRejectsDuplicateInventoryIndexes() {
 		SimpleContainer inventory = new SimpleContainer(2);
-		Slot gridSlot = new Slot(inventory, 0, 0, 0);
-		Slot storageSlot = new Slot(inventory, 1, 0, 0);
+		Slot gridSlot = new Slot(inventory, 0, 0, 0, Slot.Section.CONTAINER);
+		Slot storageSlot = new Slot(inventory, 1, 0, 0, Slot.Section.CONTAINER);
 		storageSlot.index = 1;
 		StorageContainerMenuBase<?> container = mock(StorageContainerMenuBase.class);
 		when(container.getTotalSlotsNumber()).thenReturn(2);

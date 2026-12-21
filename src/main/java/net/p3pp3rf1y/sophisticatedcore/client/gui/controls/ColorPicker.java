@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.CommonColors;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.DyeColor;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
@@ -100,8 +101,8 @@ public class ColorPicker extends CompositeWidgetBase<WidgetBase> {
 
 	private void addDefaultColorButtons() {
 		for (DyeColor value : DyeColor.values()) {
-			ColorButton colorButton = new ColorButton(new Position(0, 0), new Dimension(11, 11), value::getTextureDiffuseColor, button -> {
-				int color = value.getTextureDiffuseColor();
+			ColorButton colorButton = new ColorButton(new Position(0, 0), new Dimension(11, 11), () -> CommonColors.TEXTURE_TINT_COLORS.pick(value), button -> {
+				int color = CommonColors.TEXTURE_TINT_COLORS.pick(value);
 				colorGradientArea.setColor(color);
 				rainbowSlider.setColor(color);
 				colorPreview.setColor(color);

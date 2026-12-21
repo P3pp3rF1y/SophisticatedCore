@@ -2,20 +2,18 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleItemRecipe;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
@@ -255,8 +253,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 	}
 
 	private void extractTooltip(GuiGraphicsExtractor guiGraphics, ItemStack itemStack, int mouseX, int mouseY) {
-		Font font = IClientItemExtensions.of(itemStack).getFont(itemStack, IClientItemExtensions.FontContext.TOOLTIP);
-		guiGraphics.setComponentTooltipForNextFrame((font == null ? this.font : font), Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
+		guiGraphics.setComponentTooltipForNextFrame(font, Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
 	}
 
 	private void onInventoryUpdate() {
@@ -292,7 +289,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 				double relativeY = mouseY - (listInnerTopY + Math.floorDiv(visibleRecipeIndex, 4) * 18);
 				int recipeIndex = sortedRecipeIndexes.get(displayIndex);
 				if (relativeX >= 0.0D && relativeY >= 0.0D && relativeX < 16.0D && relativeY < 18.0D && container.selectRecipe(recipeIndex)) {
-					Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(getSelectRecipeSound(), 1.0F));
+					Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(getSelectRecipeSound())));
 					return true;
 				}
 			}
@@ -328,7 +325,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
 		if (clickedOnScroll && canScroll()) {
 			sliderProgress = ((float) event.y() - getScrollbarY() - SLIDER.getHeight() / 2f) / getSliderTravel();
-			sliderProgress = Mth.clamp(sliderProgress, 0.0F, 1.0F);
+			sliderProgress = Math.clamp(sliderProgress, 0.0F, 1.0F);
 			recipeIndexOffset = (int) ((sliderProgress * getHiddenRows()) + 0.5D) * 4;
 			return true;
 		} else {
@@ -347,7 +344,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 	private void scrollRecipesByDelta(double delta) {
 		int i = getHiddenRows();
 		sliderProgress = (float) (sliderProgress - delta / i);
-		sliderProgress = Mth.clamp(sliderProgress, 0.0F, 1.0F);
+		sliderProgress = Math.clamp(sliderProgress, 0.0F, 1.0F);
 		recipeIndexOffset = (int) (sliderProgress * i + 0.5D) * 4;
 	}
 
@@ -374,7 +371,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 
 	private void setFirstVisibleRow(int firstVisibleRow) {
 		int hiddenRows = getHiddenRows();
-		int clampedFirstVisibleRow = Mth.clamp(firstVisibleRow, 0, hiddenRows);
+		int clampedFirstVisibleRow = Math.clamp(firstVisibleRow, 0, hiddenRows);
 		recipeIndexOffset = clampedFirstVisibleRow * 4;
 		sliderProgress = (float) clampedFirstVisibleRow / hiddenRows;
 	}

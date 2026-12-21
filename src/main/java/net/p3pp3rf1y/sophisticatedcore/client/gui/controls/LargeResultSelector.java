@@ -2,17 +2,15 @@ package net.p3pp3rf1y.sophisticatedcore.client.gui.controls;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.*;
 
@@ -174,7 +172,7 @@ public class LargeResultSelector extends CompositeWidgetBase<WidgetBase> {
 			double relativeY = mouseY - (getResultsY() + visibleIndex / COLUMNS * CELL_HEIGHT + 1);
 			if (relativeX >= 0.0D && relativeY >= 0.0D && relativeX < 16.0D && relativeY < 18.0D) {
 				onSelect.accept(filteredResults.get(resultIndex).resultIndex());
-				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(selectSound, 1.0F));
+				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(selectSound)));
 				screen.setModalOverlay(null);
 				return true;
 			}
@@ -192,7 +190,7 @@ public class LargeResultSelector extends CompositeWidgetBase<WidgetBase> {
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
 		if (clickedOnScroll && canScroll()) {
 			sliderProgress = ((float) event.y() - getResultsY() - SLIDER.getHeight() / 2f) / (RESULTS_HEIGHT - SLIDER.getHeight());
-			sliderProgress = Mth.clamp(sliderProgress, 0.0F, 1.0F);
+			sliderProgress = Math.clamp(sliderProgress, 0.0F, 1.0F);
 			resultIndexOffset = (int) (sliderProgress * getHiddenRows() + 0.5D) * COLUMNS;
 			return true;
 		}
@@ -216,7 +214,7 @@ public class LargeResultSelector extends CompositeWidgetBase<WidgetBase> {
 	private void scrollResultsByDelta(double delta) {
 		int hiddenRows = getHiddenRows();
 		sliderProgress = (float) (sliderProgress - delta / hiddenRows);
-		sliderProgress = Mth.clamp(sliderProgress, 0.0F, 1.0F);
+		sliderProgress = Math.clamp(sliderProgress, 0.0F, 1.0F);
 		resultIndexOffset = (int) (sliderProgress * hiddenRows + 0.5D) * COLUMNS;
 	}
 
@@ -248,7 +246,7 @@ public class LargeResultSelector extends CompositeWidgetBase<WidgetBase> {
 		}
 
 		int selectedRow = selectedFilteredIndex / COLUMNS;
-		int firstVisibleRow = Mth.clamp(selectedRow - ROWS / 2, 0, hiddenRows);
+		int firstVisibleRow = Math.clamp(selectedRow - ROWS / 2, 0, hiddenRows);
 		resultIndexOffset = firstVisibleRow * COLUMNS;
 		sliderProgress = (float) firstVisibleRow / hiddenRows;
 	}
@@ -285,8 +283,7 @@ public class LargeResultSelector extends CompositeWidgetBase<WidgetBase> {
 	}
 
 	private void extractTooltip(GuiGraphicsExtractor guiGraphics, ItemStack itemStack, int mouseX, int mouseY) {
-		Font font = IClientItemExtensions.of(itemStack).getFont(itemStack, IClientItemExtensions.FontContext.TOOLTIP);
-		guiGraphics.setComponentTooltipForNextFrame((font == null ? this.font : font), Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
+		guiGraphics.setComponentTooltipForNextFrame(font, Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
 	}
 
 	private boolean isMouseOverSearchIcon(int mouseX, int mouseY) {

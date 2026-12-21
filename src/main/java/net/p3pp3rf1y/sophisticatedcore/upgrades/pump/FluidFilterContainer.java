@@ -4,8 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IServerUpdater;
@@ -71,7 +71,7 @@ public class FluidFilterContainer {
 			return false;
 		}
 
-		setFluid(index, containedFluid.toStack(FluidType.BUCKET_VOLUME));
+		setFluid(index, containedFluid.toStack(FluidInstance.BUCKET_VOLUME));
 		return true;
 	}
 

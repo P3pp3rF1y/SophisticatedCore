@@ -10,7 +10,7 @@ plugins {
 }
 
 def sharedCodeQualityScript = file('../gradle/code-quality.gradle')
-apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/code-quality.gradle'
+apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/code-quality.gradle'
 
 idea {
     module {
@@ -20,7 +20,7 @@ idea {
 }
 
 def sharedSpotlessScript = file('../gradle/spotless.gradle')
-apply from: sharedSpotlessScript.exists() ? sharedSpotlessScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/spotless.gradle'
+apply from: sharedSpotlessScript.exists() ? sharedSpotlessScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/spotless.gradle'
 
 version = "${project.minecraft_version}-${project.mod_version}.${getBuildNumber()}${getStable()}"
 group = mod_group_id
@@ -165,7 +165,7 @@ sourceSets.main.resources {
 }
 
 sourceSets.main.java {
-    // Create and NeoForge Iris have no compatible 26.3 compile artifacts yet.
+    // Keep Create and Iris integrations source-only until compatible compile artifacts are available.
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/create/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/mixin/create/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/iris/**'

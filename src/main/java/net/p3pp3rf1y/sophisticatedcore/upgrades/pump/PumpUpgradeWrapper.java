@@ -16,7 +16,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
@@ -123,7 +123,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 	}
 
 	private int getMaxInOut() {
-		return Math.max(FluidType.BUCKET_VOLUME, (int) Math.min(Integer.MAX_VALUE,
+		return Math.max(FluidInstance.BUCKET_VOLUME, (int) Math.min(Integer.MAX_VALUE,
 				(long) pumpUpgradeConfig.maxInputOutput.get() * storageWrapper.getFluidTransferScale() * getAdjustedStackMultiplier(storageWrapper)));
 	}
 
@@ -172,7 +172,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 					FluidResource tankFluid = storageFluidHandler.getResource(tank);
 					if (!tankFluid.isEmpty() && fluidFilterLogic.fluidMatches(tankFluid) && WorldHelper.playerMayInteract(player, offsetPos)
 							&& isValidForFluidPlacement(level, offsetPos)
-							&& storageFluidHandler.extract(tankFluid, FluidType.BUCKET_VOLUME, tx) == FluidType.BUCKET_VOLUME
+							&& storageFluidHandler.extract(tankFluid, FluidInstance.BUCKET_VOLUME, tx) == FluidInstance.BUCKET_VOLUME
 							&& FluidUtil.tryPlaceFluid(tankFluid, null, level, offsetPos, true)) {
 						tx.commit();
 						return true;
@@ -237,7 +237,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 			FluidState fluidState, BlockState state, Player player) {
 		Fluid fluid = fluidState.getType();
 		try (Transaction tx = Transaction.openRoot()) {
-			if (storageFluidHandler.insert(FluidResource.of(fluid), FluidType.BUCKET_VOLUME, tx) == FluidType.BUCKET_VOLUME) {
+			if (storageFluidHandler.insert(FluidResource.of(fluid), FluidInstance.BUCKET_VOLUME, tx) == FluidInstance.BUCKET_VOLUME) {
 				bucketPickup.pickupBlock(player, level, pos, state);
 				tx.commit();
 				return true;
@@ -289,7 +289,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 	}
 
 	private boolean tryFluidTransfer(ResourceHandler<FluidResource> fluidHandler, ResourceHandler<FluidResource> storageFluidHandler) {
-		return tryFluidTransfer(fluidHandler, storageFluidHandler, FluidType.BUCKET_VOLUME);
+		return tryFluidTransfer(fluidHandler, storageFluidHandler, FluidInstance.BUCKET_VOLUME);
 	}
 
 	private boolean tryFluidTransfer(ResourceHandler<FluidResource> source, ResourceHandler<FluidResource> target, int maxDrain) {

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public abstract class ClientStorageContentsTooltipBase implements ClientTooltipComponent {
@@ -45,14 +46,16 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 	}
 
 	private void initContents(LocalPlayer player, IStorageWrapper wrapper) {
-		UUID newUuid = wrapper.getContentsUuid().orElse(null);
+		UUID newUuid = getContentsRequestUuid(wrapper).orElse(null);
 		if (!Objects.equals(storageUuid, newUuid)) {
-			setLastRequestTime(0);
+			if (!usesGroupRequestTiming()) {
+				setLastRequestTime(0);
+			}
 			storageUuid = newUuid;
 			setShouldRefreshContents(true);
 		}
 		if (storageUuid != null) {
-			requestContents(player, wrapper);
+			requestContents(player, storageUuid);
 		}
 		refreshContents(wrapper);
 	}
@@ -66,22 +69,42 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 		return lastRequestTime;
 	}
 
-	private void requestContents(LocalPlayer player, IStorageWrapper wrapper) {
-		if (getLastRequestTime() + REFRESH_INTERVAL < player.level().getGameTime()) {
+	protected Optional<UUID> getContentsRequestUuid(IStorageWrapper wrapper) {
+		return wrapper.getContentsUuid();
+	}
+
+	private void requestContents(LocalPlayer player, UUID requestUuid) {
+		if (shouldRequestContents(requestUuid, player.level().getGameTime())) {
 			setLastRequestTime(player.level().getGameTime());
-			wrapper.getContentsUuid().ifPresent(this::sendInventorySyncRequest);
+			sendInventorySyncRequest(requestUuid);
 		}
+	}
+
+	protected boolean shouldRequestContents(UUID requestUuid, long gameTime) {
+		return getLastRequestTime() + REFRESH_INTERVAL < gameTime;
+	}
+
+	protected boolean usesGroupRequestTiming() {
+		return false;
 	}
 
 	protected abstract void sendInventorySyncRequest(UUID uuid);
 
 	protected abstract IStorageWrapper getTooltipStorageWrapper();
 
+	protected boolean isTooltipStorageWrapperStale() {
+		return false;
+	}
+
 	private void prepareContents() {
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (player != null) {
-			if (tooltipWrapper == null) {
+			boolean stale = tooltipWrapper != null && isTooltipStorageWrapperStale();
+			if (tooltipWrapper == null || stale) {
 				tooltipWrapper = getTooltipStorageWrapper();
+				if (stale) {
+					setShouldRefreshContents(true);
+				}
 			}
 			initContents(player, tooltipWrapper);
 		}
@@ -94,7 +117,7 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 			upgrades.clear();
 			tooltipLines.clear();
 			if (storageUuid != null) {
-				wrapper.onContentsUpdated();
+				refreshTooltipStorageWrapper(wrapper);
 				sortedContents = InventoryHelper.getCompactedStacksSortedByCount(wrapper.getInventoryHandler());
 				upgrades = new ArrayList<>(wrapper.getUpgradeHandler().getSlotWrappers().values());
 				addMultiplierTooltip(wrapper);
@@ -114,6 +137,10 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 	@SuppressWarnings("java:S2696")
 	protected void setShouldRefreshContents(boolean shouldRefreshContents) {
 		ClientStorageContentsTooltipBase.shouldRefreshContents = shouldRefreshContents;
+	}
+
+	protected void refreshTooltipStorageWrapper(IStorageWrapper wrapper) {
+		wrapper.onContentsUpdated();
 	}
 
 	protected boolean shouldRefreshContents() {

@@ -162,10 +162,6 @@ public class ModCoreDataComponents {
 			() -> new DataComponentType.Builder<SimpleFluidContent>().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC)
 					.build());
 
-	@Deprecated
-	public static final Supplier<DataComponentType<Boolean>> LEGACY_SHOULD_VOID_OVERFLOW = DATA_COMPONENT_TYPES.register("should_void_overflow",
-			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
-
 	public static final Supplier<DataComponentType<VoidType>> VOID_TYPE = DATA_COMPONENT_TYPES.register("void_type",
 			() -> new DataComponentType.Builder<VoidType>().persistent(VoidType.CODEC).networkSynchronized(VoidType.STREAM_CODEC).build());
 
@@ -241,7 +237,6 @@ public class ModCoreDataComponents {
 					.networkSynchronized(ItemContainerContents.STREAM_CODEC).cacheEncoding().build());
 
 	public static void register(IEventBus modBus) {
-		DATA_COMPONENT_TYPES.addAlias(SophisticatedCore.getIdentifier("render_info_tag"), SophisticatedCore.getIdentifier("render_data"));
 		DATA_COMPONENT_TYPES.register(modBus);
 	}
 }

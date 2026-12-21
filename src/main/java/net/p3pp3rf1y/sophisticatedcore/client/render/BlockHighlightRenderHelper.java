@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -8,15 +9,17 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.DebugPrimitiveRenderPipelineVariant;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.util.VoxelOutliner;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -29,7 +32,13 @@ public class BlockHighlightRenderHelper {
 			.withLocation(SophisticatedCore.getIdentifier("pipeline/outline_quads")).build();
 
 	public static final RenderType THICK_HIGHLIGHT_QUADS = RenderType.create("storage_outline_quads",
-			RenderSetup.builder(THICK_HIGHLIGHT_PIPELINE).setOitPipelines(RenderPipelines.OIT_DEBUG_QUADS).sortOnUpload().createRenderSetup());
+			RenderSetup.builder(BlockHighlightRenderHelper::getPipeline).sortOnUpload().createRenderSetup());
+
+	public static RenderPipeline getPipeline(@Nullable OitStage stage) {
+		return stage == null
+				? THICK_HIGHLIGHT_PIPELINE
+				: RenderPipelines.debugPrimitive(new RenderPipelines.DebugPrimitiveParameters(DebugPrimitiveRenderPipelineVariant.QUADS, stage));
+	}
 
 	public static void submitThickEdges(SubmitNodeCollector submitNodeCollector, PoseStack poseStack, int color, List<VoxelOutliner.Edge> edges,
 			BlockPos originPos) {

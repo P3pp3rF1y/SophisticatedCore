@@ -1,7 +1,5 @@
 package net.p3pp3rf1y.sophisticatedcore.util;
 
-import net.minecraft.util.Mth;
-
 import java.util.function.Function;
 
 public class Easing {
@@ -12,7 +10,7 @@ public class Easing {
 	public static final Easing EASE_IN_OUT_QUINT = new Easing(
 			number -> (float) (number < 0.5 ? 16 * Math.pow(number, 5) : (1 - Math.pow(-2 * number + 2, 5) / 2)));
 	public static final Easing EASE_IN_CUBIC_OUT_QUINT = new Easing(number -> {
-		number = Mth.clamp(number, 0f, 1f);
+		number = Math.clamp(number, 0f, 1f);
 
 		if (number < 0.5f) {
 			return (float) (0.5f * Math.pow(number * 2f, 3));

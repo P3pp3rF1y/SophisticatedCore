@@ -109,15 +109,19 @@ public abstract class MountedStorageContainerMenuBase extends StorageContainerMe
 			sendToServer(data -> data.putString(ACTION_TAG, "openSettings"));
 			return;
 		}
+		if (this != player.containerMenu || !stillValid(player)) {
+			return;
+		}
 		getContraptionEntity()
 				.ifPresent(c -> player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> instantiateSettingsContainerMenu(w, pl, c.getId(), localPos),
-						Component.translatable(getSettingsTitleKey()), false), this::writeSettingsContainerMenuExtraData));
+						Component.translatable(getSettingsTitleKey()), false, this::writeSettingsContainerMenuExtraData)));
 	}
 
 	protected abstract void writeSettingsContainerMenuExtraData(FriendlyByteBuf buffer);
 
 	protected abstract String getSettingsTitleKey();
 
+	@Nullable
 	protected abstract MountedStorageSettingsContainerMenuBase instantiateSettingsContainerMenu(int windowId, Player player, int contraptionEntityId,
 			BlockPos localPos);
 

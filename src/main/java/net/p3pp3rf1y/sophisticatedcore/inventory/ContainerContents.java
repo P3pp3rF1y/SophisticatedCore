@@ -6,26 +6,14 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.ItemStackWithSlot;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
-import net.p3pp3rf1y.sophisticatedcore.renderdata.DisplaySide;
 import net.p3pp3rf1y.sophisticatedcore.settings.itemdisplay.ItemDisplaySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.itemdisplay.ItemDisplaySettingsCategoryData;
 import net.p3pp3rf1y.sophisticatedcore.settings.main.Context;
@@ -36,25 +24,18 @@ import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategoryDat
 import net.p3pp3rf1y.sophisticatedcore.settings.nosort.NoSortSettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.nosort.NoSortSettingsCategoryData;
 import net.p3pp3rf1y.sophisticatedcore.util.CodecHelper;
-import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
-import net.p3pp3rf1y.sophisticatedcore.util.RegistryHelper;
-import net.p3pp3rf1y.sophisticatedcore.util.ValueIOHelper;
 
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public record ContainerContents(InventoryData inventory, PartitionerData partitioner, UpgradeData upgrades, SettingsData settings, TankData tank) {
-	public static Codec<ContainerContents> CODEC = Codec
-			.withAlternative(
-					RecordCodecBuilder.create(instance -> instance
-							.group(InventoryData.CODEC.fieldOf("inventory").forGetter(ContainerContents::inventory),
-									PartitionerData.CODEC.fieldOf("partitioner").forGetter(ContainerContents::partitioner),
-									UpgradeData.CODEC.fieldOf("upgrades").forGetter(ContainerContents::upgrades),
-									SettingsData.CODEC.fieldOf("settings").forGetter(ContainerContents::settings),
-									TankData.CODEC.optionalFieldOf("tank", new TankData()).forGetter(ContainerContents::tank))
-							.apply(instance, ContainerContents::new)),
-					CompoundTag.CODEC, LegacyDeserialization::legacyDeserialize);
+	public static Codec<ContainerContents> CODEC = RecordCodecBuilder
+			.create(instance -> instance.group(InventoryData.CODEC.fieldOf("inventory").forGetter(ContainerContents::inventory),
+					PartitionerData.CODEC.fieldOf("partitioner").forGetter(ContainerContents::partitioner),
+					UpgradeData.CODEC.fieldOf("upgrades").forGetter(ContainerContents::upgrades),
+					SettingsData.CODEC.fieldOf("settings").forGetter(ContainerContents::settings),
+					TankData.CODEC.optionalFieldOf("tank", new TankData()).forGetter(ContainerContents::tank)).apply(instance, ContainerContents::new));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, ContainerContents> STREAM_CODEC = StreamCodec.composite(InventoryData.STREAM_CODEC,
 			ContainerContents::inventory, PartitionerData.STREAM_CODEC, ContainerContents::partitioner, UpgradeData.STREAM_CODEC, ContainerContents::upgrades,
@@ -70,6 +51,27 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 
 	public ContainerContents copy() {
 		return new ContainerContents(inventory.copy(), partitioner.copy(), upgrades.copy(), settings.copy(), tank.copy());
+	}
+
+	public boolean matches(ContainerContents other) {
+		return stacksMatch(inventory.stacks(), other.inventory.stacks()) && stacksMatch(upgrades.stacks(), other.upgrades.stacks())
+				&& Arrays.equals(partitioner.baseIndexes(), other.partitioner.baseIndexes()) && partitioner.partNames().equals(other.partitioner.partNames())
+				&& settings.equals(other.settings) && FluidStack.matches(tank.fluid, other.tank.fluid) && tank.containers.equals(other.tank.containers);
+	}
+
+	private static boolean stacksMatch(List<ItemStack> first, List<ItemStack> second) {
+		if (first == second) {
+			return true;
+		}
+		if (first.size() != second.size()) {
+			return false;
+		}
+		for (int slot = 0; slot < first.size(); slot++) {
+			if (!ItemStack.matches(first.get(slot), second.get(slot))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public void reloadFrom(ContainerContents contents) {
@@ -194,6 +196,20 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 			}
 			stacks = newStacks;
 		}
+	}
+
+	public boolean hasValidPreviewPartitions(int inventorySlots) {
+		int[] indexes = partitioner.baseIndexes();
+		if (indexes.length == 0 || indexes.length != partitioner.partNames().size() || indexes[0] != 0) {
+			return false;
+		}
+		for (int index = 0; index < indexes.length; index++) {
+			if (indexes[index] < 0 || indexes[index] >= inventorySlots || (index > 0 && indexes[index] <= indexes[index - 1])
+					|| partitioner.partNames().get(index).isBlank()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public static final class PartitionerData {
@@ -433,125 +449,4 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 		}
 	}
 
-	public static class LegacyDeserialization {
-		private static final String INVENTORY_TAG = "inventory";
-		private static final String PARTITIONER_TAG = "partitioner";
-		private static final String BASE_INDEXES_TAG = "baseIndexes";
-		private static final String UPGRADE_INVENTORY_TAG = "upgradeInventory";
-		public static final String SETTINGS_TAG = "settings";
-		private static final String COLOR_TAG = "color";
-		private static final String SELECTED_SLOTS_TAG = "selectedSlots";
-		private static final String SLOT_FILTER_ITEMS_TAG = "slotFilterItems";
-		private static final String SLOT_FILTER_STACKS_TAG = "slotFilterStacks";
-		private static final String IGNORE_NBT_TAG = "ignoreNbt";
-		private static final String SLOTS_TAG = "slots";
-		private static final String ROTATIONS_TAG = "rotations";
-		private static final String DISPLAY_SIDE_TAG = "displaySide";
-
-		private static ContainerContents legacyDeserialize(CompoundTag contentsNbt) {
-			return new ContainerContents(deserializeInventoryData(contentsNbt.getCompoundOrEmpty(INVENTORY_TAG)),
-					deserializePartitionerData(contentsNbt.getCompoundOrEmpty(PARTITIONER_TAG)),
-					deserializeUpgradeData(contentsNbt.getCompoundOrEmpty(UPGRADE_INVENTORY_TAG)),
-					deserializeSettingsData(contentsNbt.getCompoundOrEmpty(SETTINGS_TAG)));
-		}
-
-		public static SettingsData deserializeSettingsData(CompoundTag settingsNbt) {
-			Map<String, ISettingsCategoryData<?>> categories = new HashMap<>();
-			settingsNbt.getCompound(NoSortSettingsCategory.NAME)
-					.ifPresent(categoryNbt -> categories.put(NoSortSettingsCategory.NAME, deserializeNoSort(categoryNbt)));
-			settingsNbt.getCompound(MemorySettingsCategory.NAME)
-					.ifPresent(categoryNbt -> categories.put(MemorySettingsCategory.NAME, deserializeMemory(categoryNbt)));
-			settingsNbt.getCompound(ItemDisplaySettingsCategory.NAME).ifPresent(categoryNbt -> {
-				categories.put(ItemDisplaySettingsCategory.NAME, deserializeItemDisplay(categoryNbt));
-			});
-
-			return new SettingsData(categories, Context.PLAYER, "");
-		}
-
-		private static ItemDisplaySettingsCategoryData deserializeItemDisplay(CompoundTag categoryNbt) {
-			List<Integer> slotIndexes = NBTHelper.getIntArray(categoryNbt, SLOTS_TAG)
-					.map(arr -> Arrays.stream(arr).boxed().collect(Collectors.toCollection(ArrayList::new))).orElseGet(ArrayList::new);
-			Map<Integer, Integer> slotRotations = NBTHelper.getMap(categoryNbt, ROTATIONS_TAG, Integer::valueOf, (k, v) -> v.asInt()).orElseGet(HashMap::new);
-			DyeColor color = NBTHelper.getInt(categoryNbt, COLOR_TAG).map(DyeColor::byId).orElse(DyeColor.RED);
-			DisplaySide displaySide = NBTHelper.getEnumConstant(categoryNbt, DISPLAY_SIDE_TAG, DisplaySide::fromName).orElse(DisplaySide.FRONT);
-			return new ItemDisplaySettingsCategoryData(color, slotIndexes, slotRotations, Map.of(), displaySide);
-		}
-
-		private static NoSortSettingsCategoryData deserializeNoSort(CompoundTag categoryNbt) {
-			Set<Integer> selectedSlots = new HashSet<>();
-			categoryNbt.getIntArray(SELECTED_SLOTS_TAG).ifPresent(slotNumbers -> {
-				for (int slotNumber : slotNumbers) {
-					selectedSlots.add(slotNumber);
-				}
-			});
-			DyeColor color = NBTHelper.getInt(categoryNbt, COLOR_TAG).map(DyeColor::byId).orElse(DyeColor.LIME);
-			return new NoSortSettingsCategoryData(selectedSlots, color);
-		}
-
-		private static MemorySettingsCategoryData deserializeMemory(CompoundTag categoryNbt) {
-			Map<Integer, Item> slotFilterItems = NBTHelper.getMap(categoryNbt, SLOT_FILTER_ITEMS_TAG, Integer::valueOf,
-					(k, v) -> BuiltInRegistries.ITEM.getOptional(v.asString().map(Identifier::parse).orElse(null))).orElseGet(HashMap::new);
-
-			Map<Integer, ItemStackKey> slotFilterStacks = NBTHelper
-					.getMap(categoryNbt, SLOT_FILTER_STACKS_TAG, Integer::valueOf,
-							(k, v) -> v instanceof CompoundTag tag ? NBTHelper.deserializeStackFromTag(tag).map(ItemStackKey::of) : Optional.empty())
-					.orElseGet(HashMap::new);
-			boolean ignoreNbt = NBTHelper.getBoolean(categoryNbt, IGNORE_NBT_TAG).orElse(true);
-			return new MemorySettingsCategoryData(slotFilterItems, slotFilterStacks, ignoreNbt);
-		}
-
-		private static UpgradeData deserializeUpgradeData(CompoundTag upgradeInventoryNbt) {
-			return RegistryHelper.getRegistryAccess().map(registryAccess -> {
-				ValueInput input = ValueIOHelper.inputFromCompoundTag(registryAccess, upgradeInventoryNbt);
-				int size = input.getIntOr("Size", 0);
-				NonNullList<ItemStack> stacks = NonNullList.withSize(size, ItemStack.EMPTY);
-				input.listOrEmpty("Items", ItemStackWithSlot.CODEC).forEach((slot) -> {
-					if (slot.isValidInContainer(stacks.size())) {
-						stacks.set(slot.slot(), slot.stack());
-					}
-				});
-				return new UpgradeData(stacks);
-			}).orElse(new UpgradeData());
-		}
-
-		private static PartitionerData deserializePartitionerData(CompoundTag partitionerNbt) {
-			int[] baseIndexes = partitionerNbt.getIntArray(BASE_INDEXES_TAG).orElse(new int[]{0});
-			List<String> partNames = partitionerNbt.getList("inventoryPartNames").map(
-					names -> names.stream().map(Tag::asString).filter(Optional::isPresent).map(Optional::get).collect(Collectors.toCollection(ArrayList::new)))
-					.orElseGet(() -> {
-						ArrayList<String> list = new ArrayList<>();
-						list.add(IInventoryPartHandler.Default.NAME);
-						return list;
-					});
-			return new PartitionerData(baseIndexes, partNames);
-		}
-
-		private static InventoryData deserializeInventoryData(CompoundTag nbt) {
-			int size = nbt.getIntOr("Size", 0);
-			NonNullList<ItemStack> stacks = NonNullList.withSize(size, ItemStack.EMPTY);
-			ListTag tagList = nbt.getListOrEmpty("Items");
-			RegistryHelper.getRegistryAccess().ifPresent(registryAccess -> {
-				for (int i = 0; i < tagList.size(); i++) {
-					tagList.getCompound(i).ifPresent(itemTag -> {
-						int slot = itemTag.getIntOr("Slot", 0);
-						if (slot >= 0 && slot < stacks.size()) {
-							getStackFromNbt(slot, itemTag, registryAccess).ifPresent(stack -> stacks.set(slot, stack));
-						}
-					});
-				}
-			});
-			return new InventoryData(stacks);
-		}
-
-		private static Optional<ItemStack> getStackFromNbt(int slot, Tag itemTag, RegistryAccess registryAccess) {
-			try {
-				return CodecHelper.OVERSIZED_ITEM_STACK_CODEC.parse(registryAccess.createSerializationContext(NbtOps.INSTANCE), itemTag)
-						.resultOrPartial(errorMessage -> SophisticatedCore.LOGGER
-								.error("Failed to deserialize legacy stored item in slot {} - {}. Raw item data: {}", slot, errorMessage, itemTag));
-			} catch (Exception e) {
-				SophisticatedCore.LOGGER.error("Error deserializing legacy stored item in slot {}. Raw item data: {}", slot, itemTag, e);
-				return Optional.empty();
-			}
-		}
-	}
 }

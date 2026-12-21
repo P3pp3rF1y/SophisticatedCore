@@ -95,25 +95,11 @@ class ControllerBlockEntityBaseTest {
 	}
 
 	@Test
-	void loadAdditionalMigratesLegacyStoragePositionsWhenStorageKeysAreAbsent() throws ReflectiveOperationException {
-		BlockPos legacyPosition = BlockPos.ZERO.above();
-		CompoundTag tag = ValueIOHelper.collectOutputToTag(RegistryAccess.EMPTY,
-				out -> ValueIOHelper.saveList(out, "storagePositions", java.util.List.of(legacyPosition), BlockPos.CODEC));
-		TestControllerBlockEntity controller = new TestControllerBlockEntity();
-
-		controller.loadAdditional(ValueIOHelper.inputFromCompoundTag(RegistryAccess.EMPTY, tag));
-
-		assertEquals(java.util.List.of(legacyPosition), controller.getStoragePositions());
-		assertEquals(new ControllerStorageKey(legacyPosition), getPrivateMap(controller, "storageKeysByPosition").get(legacyPosition));
-	}
-
-	@Test
-	void loadAdditionalPreservesPresentEmptyStorageKeysInsteadOfMigratingLegacyStoragePositions() {
-		BlockPos legacyPosition = BlockPos.ZERO.above();
-		CompoundTag tag = ValueIOHelper.collectOutputToTag(RegistryAccess.EMPTY,
-				out -> ValueIOHelper.saveList(out, "storagePositions", java.util.List.of(legacyPosition), BlockPos.CODEC));
+	void loadAdditionalClearsExistingPositionsWhenStorageKeysAreEmpty() {
+		CompoundTag tag = new CompoundTag();
 		tag.put("storageKeys", new ListTag());
 		TestControllerBlockEntity controller = new TestControllerBlockEntity();
+		controller.getStoragePositions().add(new BlockPos(10, 0, 0));
 
 		controller.loadAdditional(ValueIOHelper.inputFromCompoundTag(RegistryAccess.EMPTY, tag));
 

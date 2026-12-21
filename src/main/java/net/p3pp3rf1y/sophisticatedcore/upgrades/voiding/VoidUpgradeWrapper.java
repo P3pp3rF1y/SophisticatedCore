@@ -45,18 +45,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		filterLogic.getFilterHandler().setOnSlotChange(this::updateContainedFilterFluid);
 		fluidFilterLogic = new FluidFilterLogic(upgradeItem.getFilterSlotCount(), upgrade, upgradeSaveHandler, false);
 
-		setFromLegacyComponent();
-
 		setVoidOverflowDefaultOrLoadFromNbt(VoidType.ALWAYS);
-	}
-
-	// TODO remove after the legacy component migration window closes
-	private void setFromLegacyComponent() {
-		if (upgrade.has(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW)) {
-			VoidType migratedVoidType = upgrade.get(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW) ? VoidType.SLOT_OVERFLOW : VoidType.ALWAYS;
-			upgrade.remove(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW);
-			setVoidType(migratedVoidType);
-		}
 	}
 
 	@Override

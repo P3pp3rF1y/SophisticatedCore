@@ -29,9 +29,6 @@ public class LinkedStorageGroupsSavedData extends SavedData {
 			.apply(instance, LinkedStorageGroupsSavedData::fromSerializedData));
 	private static final SavedDataType<LinkedStorageGroupsSavedData> TYPE = new SavedDataType<>(
 			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "linked_storage_groups"), LinkedStorageGroupsSavedData::new, CODEC);
-	private static final SavedDataType<LinkedStorageGroupsSavedData> LEGACY_TYPE = new SavedDataType<>(
-			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, SophisticatedCore.MOD_ID + "_linked_storage_groups"), LinkedStorageGroupsSavedData::new,
-			CODEC);
 
 	private final Map<UUID, LinkedStorageGroupRecord> groups;
 	private final Map<UUID, ActivePendingCraftClaim> activePendingClaims;
@@ -53,17 +50,6 @@ public class LinkedStorageGroupsSavedData extends SavedData {
 			throw new IllegalStateException("Linked storage groups require an Overworld");
 		}
 		SavedDataStorage storage = overworld.getDataStorage();
-		LinkedStorageGroupsSavedData savedData = storage.get(TYPE);
-		if (savedData != null) {
-			return savedData;
-		}
-		// TODO remove legacy deserialization in 26.3
-		LinkedStorageGroupsSavedData legacySavedData = storage.get(LEGACY_TYPE);
-		if (legacySavedData != null) {
-			storage.set(TYPE, legacySavedData);
-			legacySavedData.setDirty();
-			return legacySavedData;
-		}
 		return storage.computeIfAbsent(TYPE);
 	}
 

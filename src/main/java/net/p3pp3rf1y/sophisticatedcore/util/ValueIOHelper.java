@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.util;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
@@ -21,7 +22,7 @@ public class ValueIOHelper {
 	private ValueIOHelper() {
 	}
 
-	public static CompoundTag collectOutputToTag(HolderLookup.Provider registries, Consumer<ValueOutput> saveConsumer) {
+	public static CompoundTag collectOutputToTag(HolderGetter.Provider registries, Consumer<ValueOutput> saveConsumer) {
 		try (ProblemReporter.ScopedCollector collector = new ProblemReporter.ScopedCollector(SLF4J_LOGGER)) {
 			TagValueOutput tagvalueoutput = TagValueOutput.createWithContext(collector, registries);
 			saveConsumer.accept(tagvalueoutput);

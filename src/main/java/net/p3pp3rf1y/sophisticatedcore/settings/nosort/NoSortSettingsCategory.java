@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.settings.nosort;
 
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.p3pp3rf1y.sophisticatedcore.settings.ISettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.ISlotColorCategory;
@@ -66,7 +67,7 @@ public class NoSortSettingsCategory implements ISettingsCategory<NoSortSettingsC
 
 	@Override
 	public Optional<Integer> getSlotColor(int slotNumber) {
-		return data.selectedSlots().contains(slotNumber) ? Optional.of(data.color().getTextureDiffuseColor()) : Optional.empty();
+		return data.selectedSlots().contains(slotNumber) ? Optional.of(CommonColors.TEXTURE_TINT_COLORS.pick(data.color())) : Optional.empty();
 	}
 
 	public Set<Integer> getNoSortSlots() {

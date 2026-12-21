@@ -1,18 +1,21 @@
 package net.p3pp3rf1y.sophisticatedcore.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -20,12 +23,11 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.settings.IKeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStashStorageItem;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
@@ -66,9 +68,8 @@ public class ClientEventHandler {
 			SOPHISTICATEDCORE_CATEGORY);
 
 	public static void registerHandlers(IEventBus modBus) {
-		modBus.addListener(ModParticles::registerFactories);
-		modBus.addListener(ClientEventHandler::registerConditionalItemModelProperties);
-		modBus.addListener(ClientEventHandler::registerFluidClientExtension);
+		ModParticles.registerFactories(modBus);
+		registerConditionalItemModelProperties(modBus);
 		modBus.addListener(ClientEventHandler::registerFluidModels);
 		modBus.addListener(ClientEventHandler::registerKeyMappings);
 		modBus.addListener(ClientEventHandler::registerRenderPipelines);
@@ -77,6 +78,8 @@ public class ClientEventHandler {
 		eventBus.addListener(StorageSoundHandler::tick);
 		eventBus.addListener(StorageSoundHandler::onWorldUnload);
 		eventBus.addListener(ClientEventHandler::onDrawScreen);
+		eventBus.addListener(ClientEventHandler::onScreenClosing);
+		eventBus.addListener(ClientEventHandler::onLoggingOut);
 		eventBus.addListener(ClientEventHandler::onScreenForeground);
 		eventBus.addListener(ClientEventHandler::recipesReceived);
 		eventBus.addListener(ClientEventHandler::onItemTooltip);
@@ -86,12 +89,24 @@ public class ClientEventHandler {
 		eventBus.addListener(ClientEventHandler::onTickEnd);
 	}
 
-	private static void registerConditionalItemModelProperties(RegisterConditionalItemModelPropertyEvent event) {
-		event.register(SophisticatedCore.getIdentifier("ender_linker_bound"), EnderLinkerBound.MAP_CODEC);
+	private static void registerConditionalItemModelProperties(IEventBus modBus) {
+		DeferredRegister<MapCodec<? extends ConditionalItemModelProperty>> conditionalProperties = DeferredRegister
+				.create(ClientRegistries.CONDITIONAL_ITEM_MODEL_PROPERTY_TYPE, SophisticatedCore.MOD_ID);
+		conditionalProperties.register("ender_linker_bound", () -> EnderLinkerBound.MAP_CODEC);
+		conditionalProperties.register(modBus);
 	}
 
 	private static void onTickEnd(ClientTickEvent.Post event) {
 		ItemStackKey.clearCache();
+		LinkerCraftingDiagnostics.resetIfNoScreen(Minecraft.getInstance().gui.screen());
+	}
+
+	private static void onScreenClosing(ScreenEvent.Closing event) {
+		LinkerCraftingDiagnostics.resetIfOwnedBy(event.getScreen());
+	}
+
+	private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+		LinkerCraftingDiagnostics.reset();
 	}
 
 	private static void submitCustomGeometry(SubmitCustomGeometryEvent event) {
@@ -100,7 +115,7 @@ public class ClientEventHandler {
 	}
 
 	private static void registerRenderPipelines(RegisterRenderPipelinesEvent event) {
-		event.registerPipeline(BlockHighlightRenderHelper.THICK_HIGHLIGHT_PIPELINE);
+		event.registerDynamicPipelines((registrar, context) -> registrar.registerOit(BlockHighlightRenderHelper::getPipeline));
 	}
 
 	private static void registerPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
@@ -172,8 +187,8 @@ public class ClientEventHandler {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && mc.player.containerMenu instanceof StorageContainerMenuBase<?> container && gui instanceof StorageScreenBase<?> screen) {
 			MouseHandler mh = mc.mouseHandler;
-			double mouseX = mh.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
-			double mouseY = mh.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+			double mouseX = mh.getScaledXPos(mc.getWindow());
+			double mouseY = mh.getScaledYPos(mc.getWindow());
 			Slot selectedSlot = screen.getHoveredSlot(mouseX, mouseY);
 			if (selectedSlot == null || container.isNotPlayersInventorySlot(selectedSlot.index)) {
 				container.sort();
@@ -190,6 +205,7 @@ public class ClientEventHandler {
 	private static void onDrawScreen(ScreenEvent.Render.Post event) {
 		Minecraft mc = Minecraft.getInstance();
 		Screen gui = mc.gui.screen();
+		LinkerCraftingDiagnostics.onScreenRendered(event.getScreen(), gui);
 		if (!(gui instanceof AbstractContainerScreen<?> containerGui) || gui instanceof CreativeModeInventoryScreen || mc.player == null) {
 			return;
 		}
@@ -208,14 +224,18 @@ public class ClientEventHandler {
 			return;
 		}
 		AbstractContainerMenu menu = containerGui.getMenu();
-		LinkerCraftingDiagnostics.requestIfChanged(menu);
-		renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		if (containerGui == mc.gui.screen()) {
+			LinkerCraftingDiagnostics.requestIfChanged(containerGui);
+		}
+		if (LinkerCraftingDiagnostics.isOwnedBy(containerGui)) {
+			renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu, containerGui.getLeftPos(), containerGui.getTopPos());
+		}
 		ItemStack held = menu.getCarried();
 		if (held.isEmpty()) {
 			return;
 		}
 
-		Slot under = containerGui.getHoveredSlot();
+		Slot under = containerGui.getRawHoveredSlot();
 		for (Slot s : menu.slots) {
 			ItemStack stack = s.getItem();
 			if (s == under || stack.isEmpty()) {
@@ -226,26 +246,28 @@ public class ClientEventHandler {
 		}
 	}
 
-	private static void renderLinkerCraftingDiagnostics(GuiGraphicsExtractor guiGraphics, AbstractContainerMenu menu) {
+	private static void renderLinkerCraftingDiagnostics(GuiGraphicsExtractor guiGraphics, AbstractContainerMenu menu, int leftPos, int topPos) {
 		for (Slot slot : menu.slots) {
-			renderLinkerCraftingDiagnostic(guiGraphics, slot);
+			renderLinkerCraftingDiagnostic(guiGraphics, slot, leftPos, topPos);
 		}
 		if (menu instanceof StorageContainerMenuBase<?> storageContainer) {
-			storageContainer.upgradeSlots.forEach(slot -> renderLinkerCraftingDiagnostic(guiGraphics, slot));
+			storageContainer.upgradeSlots.forEach(slot -> renderLinkerCraftingDiagnostic(guiGraphics, slot, leftPos, topPos));
 		}
 	}
 
-	private static void renderLinkerCraftingDiagnostic(GuiGraphicsExtractor guiGraphics, Slot slot) {
+	private static void renderLinkerCraftingDiagnostic(GuiGraphicsExtractor guiGraphics, Slot slot, int leftPos, int topPos) {
 		if (LinkerCraftingDiagnostics.getStatusMessage(slot.index) != null) {
-			guiGraphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x80FF0000);
+			int x = leftPos + slot.x;
+			int y = topPos + slot.y;
+			guiGraphics.fill(x, y, x + 16, y + 16, 0x80FF0000);
 		}
 	}
 
 	private static void onItemTooltip(ItemTooltipEvent event) {
-		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen) || !LinkerCraftingDiagnostics.isOwnedBy(screen)) {
 			return;
 		}
-		Slot slot = screen.getHoveredSlot();
+		Slot slot = screen.getRawHoveredSlot();
 		if (slot == null || slot.getItem() != event.getItemStack()) {
 			return;
 		}
@@ -256,13 +278,15 @@ public class ClientEventHandler {
 	}
 
 	private static void renderStashTooltip(ScreenEvent.Render.Post event, AbstractContainerScreen<?> containerGui, ItemStack held) {
-		Slot under = containerGui.getHoveredSlot();
+		Slot under = containerGui.getRawHoveredSlot();
 		if (under != null) {
 			ItemStack inInventory = under.getItem();
 			if (inInventory.getCount() == 1 && inInventory.getItem() instanceof IStashStorageItem stashStorageItem) {
-				renderSpecialTooltip(event, event.getGuiGraphics(), held, getStashTooltip(inInventory, held, stashStorageItem));
+				getStashResult(inInventory, held, stashStorageItem)
+						.ifPresent(result -> renderSpecialTooltip(event, event.getGuiGraphics(), held, stashStorageItem.getInventoryTooltip(inInventory)));
 			} else if (held.getItem() instanceof IStashStorageItem stashStorageItem) {
-				renderSpecialTooltip(event, event.getGuiGraphics(), inInventory, getStashTooltip(held, inInventory, stashStorageItem));
+				getStashResult(held, inInventory, stashStorageItem)
+						.ifPresent(result -> renderSpecialTooltip(event, event.getGuiGraphics(), inInventory, stashStorageItem.getInventoryTooltip(held)));
 			}
 		}
 	}
@@ -282,8 +306,8 @@ public class ClientEventHandler {
 
 	private static void renderSpecialTooltip(ScreenEvent.Render.Post event, GuiGraphicsExtractor guiGraphics, ItemStack stack,
 			Optional<TooltipComponent> tooltipComponent) {
-		int x = event.getMouseX();
-		int y = event.getMouseY();
+		int x = event.getGuiGraphics().mouseX();
+		int y = event.getGuiGraphics().mouseY();
 		GuiHelper.extractTooltip(event.getScreen(), guiGraphics, stack,
 				Collections.singletonList(Component.translatable(TranslationHelper.INSTANCE.translItemTooltip("storage") + ".right_click_to_add_to_storage")),
 				tooltipComponent, x, y);
@@ -310,37 +334,9 @@ public class ClientEventHandler {
 		return Optional.of(stashResult);
 	}
 
-	private static Optional<TooltipComponent> getStashTooltip(ItemStack potentialStashStorage, ItemStack potentiallyStashable,
-			IStashStorageItem stashStorageItem) {
-		if (stashStorageItem.getItemStashable(Minecraft.getInstance().level.registryAccess(), potentialStashStorage,
-				potentiallyStashable) == IStashStorageItem.StashResult.NO_SPACE) {
-			return Optional.empty();
-		}
-		return stashStorageItem.getInventoryTooltip(potentialStashStorage);
-	}
-
-	private static void registerFluidClientExtension(RegisterClientExtensionsEvent event) {
-		event.registerFluidType(new IClientFluidTypeExtensions() {
-			private static final Identifier XP_STILL_TEXTURE = Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_still");
-			private static final Identifier XP_FLOWING_TEXTURE = Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_flowing");
-
-			public Identifier getStillTexture() {
-				return XP_STILL_TEXTURE;
-			}
-
-			public Identifier getFlowingTexture() {
-				return XP_FLOWING_TEXTURE;
-			}
-		}, ModFluids.XP_FLUID_TYPE.get());
-	}
-
 	private static void registerFluidModels(RegisterFluidModelsEvent event) {
-		event.register(
-				new FluidModel.Unbaked(
-						new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_still")),
-						new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_flowing")),
-						null, (net.neoforged.neoforge.client.fluid.FluidTintSource) fluidState -> 0xD9FFFFFF),
-				ModFluids.XP_STILL.get(), ModFluids.XP_FLOWING.get());
+		event.register(ModFluids.XP_STILL.get(), new FluidModel.Unbaked(new Material(SophisticatedCore.getIdentifier("block/xp_still")),
+				new Material(SophisticatedCore.getIdentifier("block/xp_flowing")), null, fluidState -> 0xD9FFFFFF, null));
 	}
 
 	private static class SophisticatedScreenKeyConflictContext implements IKeyConflictContext {

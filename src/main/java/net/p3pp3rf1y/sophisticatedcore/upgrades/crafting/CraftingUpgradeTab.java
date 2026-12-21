@@ -4,11 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.inventory.Slot;
@@ -98,7 +98,7 @@ public class CraftingUpgradeTab extends UpgradeSettingsTab<CraftingUpgradeContai
 				if (visible && isMouseOver(mouseX, mouseY)) {
 					List<ClientTooltipComponent> list = ClientHooks.gatherTooltipComponents(ItemStack.EMPTY, getTooltip(), mouseX, guiGraphics.guiWidth(),
 							guiGraphics.guiHeight(), minecraft.font);
-					guiGraphics.tooltip(minecraft.font, list, mouseX, mouseY, LEFT_SIDE_TOOLTIP_POSITIONER, null, false);
+					guiGraphics.tooltip(minecraft.font, list, mouseX, mouseY, LEFT_SIDE_TOOLTIP_POSITIONER, null, 0);
 				}
 			}
 		};
@@ -222,12 +222,12 @@ public class CraftingUpgradeTab extends UpgradeSettingsTab<CraftingUpgradeContai
 		int halfWidth = width / 2;
 		int halfHeight = height / 2;
 
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, resultListLeftX, resultListTopY, 85, 24, halfWidth, halfHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, resultListLeftX + halfWidth, resultListTopY, (float) 117 - halfWidth, 24, halfWidth,
-				halfHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, resultListLeftX, resultListTopY + halfHeight, 85, (float) 56 - halfHeight, halfWidth,
-				halfHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, GUI_CONTROLS, resultListLeftX + halfWidth, resultListTopY + halfHeight, (float) 117 - halfWidth,
+		guiGraphics.blit(GuiPipeline.TEXTURED, GUI_CONTROLS, resultListLeftX, resultListTopY, 85, 24, halfWidth, halfHeight, 256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, GUI_CONTROLS, resultListLeftX + halfWidth, resultListTopY, (float) 117 - halfWidth, 24, halfWidth, halfHeight,
+				256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, GUI_CONTROLS, resultListLeftX, resultListTopY + halfHeight, 85, (float) 56 - halfHeight, halfWidth, halfHeight,
+				256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, GUI_CONTROLS, resultListLeftX + halfWidth, resultListTopY + halfHeight, (float) 117 - halfWidth,
 				(float) 56 - halfHeight, halfWidth, halfHeight, 256, 256);
 
 		GuiHelper.renderSlotsBackground(guiGraphics, resultListLeftX + RESULT_SELECTION_BORDER_WIDTH, resultListTopY + RESULT_SELECTION_BORDER_WIDTH, 3,

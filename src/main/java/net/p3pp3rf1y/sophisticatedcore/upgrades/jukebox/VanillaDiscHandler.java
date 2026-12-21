@@ -74,7 +74,7 @@ public class VanillaDiscHandler implements IDiscHandler<Holder<JukeboxSong>> {
 				musicDiscs = new ArrayList<>();
 				records.forEach(musicDisc -> {
 					// noinspection ConstantConditions - by this point the disc has registry name
-					if (!blockedDiscs.contains(musicDisc.getKey().identifier().toString())) {
+					if (!blockedDiscs.contains(musicDisc.unwrapKey().orElseThrow().identifier().toString())) {
 						musicDiscs.add(musicDisc.value());
 					}
 				});

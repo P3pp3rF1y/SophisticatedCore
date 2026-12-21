@@ -284,6 +284,10 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		return slotWrappers;
 	}
 
+	public boolean isWrapperActive(IUpgradeWrapper wrapper) {
+		return wrappersInitialized && slotWrappers.containsValue(wrapper);
+	}
+
 	public void copyTo(UpgradeHandler otherHandler) {
 		InventoryHelper.copyTo(this, otherHandler);
 	}

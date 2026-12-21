@@ -8,7 +8,7 @@ public class DummySlot extends Slot {
 	public static final DummySlot INSTANCE = new DummySlot();
 
 	private DummySlot() {
-		super(new SimpleContainer(0), -1, 0, 0);
+		super(new SimpleContainer(0), -1, 0, 0, Section.CONTAINER);
 	}
 
 	@Override

@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
@@ -72,7 +73,7 @@ public class ColorToggleButton extends ButtonBase {
 
 	@Override
 	protected void extractWidget(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		int color = getColor.get().getTextureDiffuseColor() | (200 << 24);
+		int color = CommonColors.TEXTURE_TINT_COLORS.pick(getColor.get()) | (200 << 24);
 		guiGraphics.fillGradient(x + 3, y + 3, x + 15, y + 15, color, color);
 	}
 

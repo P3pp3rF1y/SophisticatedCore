@@ -4,20 +4,18 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.SortButtonsPosition;
 import net.p3pp3rf1y.sophisticatedcore.util.RegistryHelper;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 
 public class Config {
-	private static final String ENABLED_ITEM_MATCHER = "([a-z0-9_.-]+:[a-z0-9_/.-]+\\|(true|false))";
-
 	private Config() {
 	}
 
@@ -51,38 +49,43 @@ public class Config {
 	}
 
 	public static class Common {
-		private boolean configChanged = false;
-		public final EnabledItems enabledItems;
+		public final DisabledItems disabledItems;
 
 		public void initListeners(IEventBus modBus) {
+			modBus.addListener((ModConfigEvent.Loading event) -> onConfigChanged(event.getConfig()));
 			modBus.addListener(this::onConfigReload);
+			modBus.addListener((ModConfigEvent.Unloading event) -> {
+				if (isCoreCommonConfig(event.getConfig())) {
+					disabledItems.disabledIds = Set.of();
+				}
+			});
 		}
 
-		@SuppressWarnings("unused") // need the Event parameter for forge reflection to understand what event this listens to
 		public void onConfigReload(ModConfigEvent.Reloading event) {
-			enabledItems.enabledMap.clear();
+			onConfigChanged(event.getConfig());
 		}
 
-		Common(ModConfigSpec.Builder builder) {
-			enabledItems = new EnabledItems(builder, () -> configChanged = true);
-		}
-
-		public void saveIfChanged() {
-			if (configChanged) {
-				configChanged = false;
-				COMMON_SPEC.save();
+		private void onConfigChanged(ModConfig config) {
+			if (isCoreCommonConfig(config) && config.getLoadedConfig() != null) {
+				disabledItems.publishDisabledItems(disabledItems.items.get());
 			}
 		}
 
-		public static class EnabledItems {
-			private final ModConfigSpec.ConfigValue<List<? extends String>> itemsEnableList;
-			private final Runnable onConfigChange;
-			private final Map<Identifier, Boolean> enabledMap = new ConcurrentHashMap<>();
+		private static boolean isCoreCommonConfig(ModConfig config) {
+			return config.getType() == ModConfig.Type.LOCAL && config.getModId().equals(SophisticatedCore.MOD_ID);
+		}
 
-			EnabledItems(ModConfigSpec.Builder builder, Runnable onConfigChange) {
-				itemsEnableList = builder.comment("Disable / enable any items here (disables their recipes)").defineListAllowEmpty("enabledItems",
-						ArrayList::new, () -> "minecraft:bundle|true", itemName -> itemName instanceof String s && s.matches(ENABLED_ITEM_MATCHER));
-				this.onConfigChange = onConfigChange;
+		Common(ModConfigSpec.Builder builder) {
+			disabledItems = new DisabledItems(builder);
+		}
+
+		public static class DisabledItems {
+			private final ModConfigSpec.ConfigValue<List<? extends String>> items;
+			private volatile Set<Identifier> disabledIds = Set.of();
+
+			private DisabledItems(ModConfigSpec.Builder builder) {
+				items = builder.comment("Item registry IDs to disable in recipes and creative tabs").defineListAllowEmpty("disabledItems", List::of,
+						() -> "sophisticatedbackpacks:smelting_upgrade", value -> value instanceof String id && RegistryHelper.isValidRegistryName(id));
 			}
 
 			public boolean isItemEnabled(Item item) {
@@ -90,34 +93,15 @@ public class Config {
 			}
 
 			public boolean isItemEnabled(Identifier itemRegistryName) {
-				if (!COMMON_SPEC.isLoaded()) {
-					return true;
-				}
-				if (enabledMap.isEmpty()) {
-					loadEnabledMap();
-				}
-				return enabledMap.computeIfAbsent(itemRegistryName, irn -> {
-					addEnabledItemToConfig(itemRegistryName);
-					return true;
-				});
+				return !disabledIds.contains(itemRegistryName);
 			}
 
-			private void addEnabledItemToConfig(Identifier itemRegistryName) {
-				List<String> list = new ArrayList<>(itemsEnableList.get());
-				list.add(itemRegistryName + "|true");
-				itemsEnableList.set(list);
-				onConfigChange.run();
-			}
-
-			private void loadEnabledMap() {
-				for (String itemEnabled : itemsEnableList.get()) {
-					String[] data = itemEnabled.split("\\|");
-					if (data.length == 2) {
-						enabledMap.put(Identifier.parse(data[0]), Boolean.valueOf(data[1]));
-					} else {
-						SophisticatedCore.LOGGER.error("Wrong data for enabledItems - expected registry name|true/false when {} was provided", itemEnabled);
-					}
+			private void publishDisabledItems(List<? extends String> items) {
+				Set<Identifier> ids = new HashSet<>();
+				for (String item : items) {
+					ids.add(Identifier.parse(item));
 				}
+				disabledIds = Set.copyOf(ids);
 			}
 		}
 	}

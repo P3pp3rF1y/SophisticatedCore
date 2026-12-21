@@ -26,8 +26,8 @@ public class DataGenerators {
 	}
 
 	public static void gatherData(GatherDataEvent.Client evt) {
-		evt.createProvider(CoreFluidTagsProvider::new);
-		evt.createProvider(CoreModelProvider::new);
+		evt.addProvider(CoreFluidTagsProvider::new);
+		evt.addProvider(CoreModelProvider::new);
 	}
 
 	private static class CoreModelProvider extends SophisticatedModelProvider {

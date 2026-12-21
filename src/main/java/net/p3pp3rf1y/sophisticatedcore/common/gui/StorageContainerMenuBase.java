@@ -325,16 +325,17 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	}
 
 	private Slot addStorageItemSafeSlot(Inventory playerInventory, int slotIndex, int storageItemSlotIndex, boolean shouldLockStorageItemSlot) {
+		Slot.Section section = slotIndex < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY;
 		Slot slot;
 		if (shouldLockStorageItemSlot && slotIndex == storageItemSlotIndex) {
-			slot = new Slot(playerInventory, slotIndex, 0, 0) {
+			slot = new Slot(playerInventory, slotIndex, 0, 0, section) {
 				@Override
 				public boolean mayPickup(Player playerIn) {
 					return false;
 				}
 			};
 		} else {
-			slot = new Slot(playerInventory, slotIndex, 0, 0);
+			slot = new Slot(playerInventory, slotIndex, 0, 0, section);
 		}
 
 		return addSlot(slot);
@@ -957,6 +958,12 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	public void setUpgradeChangeListener(Consumer<StorageContainerMenuBase<?>> upgradeChangeListener) {
 		this.upgradeChangeListener = upgradeChangeListener;
+	}
+
+	public void clearUpgradeChangeListener(Consumer<StorageContainerMenuBase<?>> upgradeChangeListener) {
+		if (this.upgradeChangeListener == upgradeChangeListener) {
+			this.upgradeChangeListener = null;
+		}
 	}
 
 	public void refreshUpgradeControls() {
@@ -1942,7 +1949,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		private final int slotIndex;
 
 		public StorageUpgradeSlot(UpgradeHandler upgradeHandler, int slotIndex) {
-			super(slotIndex, -15, 0);
+			super(slotIndex, -15, 0, Section.EQUIPMENT);
 			this.slotIndex = slotIndex;
 		}
 

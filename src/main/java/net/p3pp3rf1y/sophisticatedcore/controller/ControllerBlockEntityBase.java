@@ -2,7 +2,7 @@ package net.p3pp3rf1y.sophisticatedcore.controller;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.ExtraCodecs;
@@ -690,6 +690,10 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		WorldHelper.getLoadedBlockEntity(level, storagePos, IControllableStorage.class).ifPresent(storage -> {
 			if (removingListenerSource || !hasSurvivors) {
 				storage.unregisterController();
+				ControllerStorageKey currentKey = storage.getControllerStorageKey();
+				if (currentKey.groupId() != null && !currentKey.equals(storageKey)) {
+					refreshDestinationListenerSource(storagePos, currentKey);
+				}
 			} else {
 				storage.unregisterControllerMembership();
 			}
@@ -708,6 +712,16 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		clearCachedHandlers();
 		setChanged();
 		WorldHelper.notifyBlockUpdate(this);
+	}
+
+	private void refreshDestinationListenerSource(BlockPos migratingPos, ControllerStorageKey destinationKey) {
+		BlockPos sourcePos = listenerSourcePositions.get(destinationKey);
+		if (sourcePos == null || sourcePos.equals(migratingPos) || !destinationKey.equals(storageKeysByPosition.get(sourcePos))) {
+			return;
+		}
+		WorldHelper.getLoadedBlockEntity(level, sourcePos, IControllableStorage.class)
+				.filter(source -> destinationKey.equals(source.getControllerStorageKey()) && isConnectedToThisController(source))
+				.ifPresent(source -> addStorageStacksAndRegisterListeners(sourcePos));
 	}
 
 	private void removeStorageInventoryData(BlockPos storagePos) {
@@ -1440,8 +1454,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 	public void loadAdditional(ValueInput in) {
 		super.loadAdditional(in);
 
-		List<ControllerStorageKey> loadedStorageKeys = in.read(STORAGE_KEYS_TAG, ControllerStorageKey.CODEC.listOf())
-				.orElseGet(() -> in.listOrEmpty("storagePositions", BlockPos.CODEC).stream().map(ControllerStorageKey::new).toList()).stream()
+		List<ControllerStorageKey> loadedStorageKeys = in.listOrEmpty(STORAGE_KEYS_TAG, ControllerStorageKey.CODEC).stream()
 				.collect(Collectors.toCollection(ArrayList::new));
 		storageKeys.clear();
 		storageKeys.addAll(loadedStorageKeys);
@@ -1482,7 +1495,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 	}
 
 	@Override
-	public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+	public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
 		return super.getUpdateTag(registries).merge(ValueIOHelper.collectOutputToTag(registries, this::saveData));
 	}
 

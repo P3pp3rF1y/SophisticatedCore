@@ -76,6 +76,16 @@ class RecipeViewerRecipeHelperTest {
 		assertTrue(RecipeViewerRecipeHelper.getShapelessResult(wrappedRecipe).filter(stack -> stack.is(Items.GRANITE)).isPresent());
 	}
 
+	@Test
+	void getShapelessResultReturnsEmptyWithoutStaticResult() {
+		ShapelessRecipe recipe = new ShapelessRecipe(new Recipe.CommonInfo(true), new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""), null,
+				List.of(Ingredient.of(Items.STONE)));
+
+		Optional<ItemStack> result = RecipeViewerRecipeHelper.getShapelessResult(recipe);
+
+		assertEquals(Optional.empty(), result);
+	}
+
 	private static class WrappedShapedRecipe implements CraftingRecipe, IWrapperRecipe<ShapedRecipe> {
 		private final ShapedRecipe compose;
 

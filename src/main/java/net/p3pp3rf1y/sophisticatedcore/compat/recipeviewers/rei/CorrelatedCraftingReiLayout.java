@@ -72,6 +72,11 @@ public final class CorrelatedCraftingReiLayout {
 		}
 
 		@Override
+		public void extractRenderState(GuiGraphicsExtractor graphics) {
+			extractRenderState(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+		}
+
+		@Override
 		public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 			long now = Util.getMillis();
 			if (bounds.contains(mouseX, mouseY)) {

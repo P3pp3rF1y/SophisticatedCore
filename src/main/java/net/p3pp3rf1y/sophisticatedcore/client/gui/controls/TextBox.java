@@ -32,7 +32,7 @@ public class TextBox extends WidgetBase {
 
 	@Override
 	protected void extractWidget(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		editBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+		editBox.extractRenderState(guiGraphics);
 		if (editBox.getValue().isEmpty() && unfocusedEmptyHint != null && !editBox.isFocused()) {
 			int x = editBox.getX() + editBox.getWidth() / 2 + 2/* editBox.isBordered() ? editBox.getX() + 4 : editBox.getX() */;
 			int y = editBox.isBordered() ? editBox.getY() + (editBox.getHeight() - 8) / 2 : editBox.getY();
@@ -46,6 +46,11 @@ public class TextBox extends WidgetBase {
 			editBox.setFocused(focused);
 		}
 		super.setFocused(focused);
+	}
+
+	@Override
+	public boolean capturesInput() {
+		return editBox.capturesInput();
 	}
 
 	@Override

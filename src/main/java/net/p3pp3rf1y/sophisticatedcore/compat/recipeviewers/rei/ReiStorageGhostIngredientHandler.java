@@ -9,8 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
@@ -56,7 +56,7 @@ public class ReiStorageGhostIngredientHandler<S extends StorageScreenBase<?>> im
 			StorageContainerMenuBase<?> menu = context.getScreen().getMenu();
 			if (stack.getStack().getValue() instanceof ItemStack ghostStack) {
 				FluidStack fluidStack = CapabilityHelper.getFromCapability(ItemAccess.forStack(ghostStack), Capabilities.Fluid.ITEM,
-						fluidHandler -> fluidHandler.size() > 0 ? fluidHandler.getResource(0).toStack(FluidType.BUCKET_VOLUME) : FluidStack.EMPTY,
+						fluidHandler -> fluidHandler.size() > 0 ? fluidHandler.getResource(0).toStack(FluidInstance.BUCKET_VOLUME) : FluidStack.EMPTY,
 						FluidStack.EMPTY);
 				if (!fluidStack.isEmpty()) {
 					screen.getUpgradeSettingsControl().getOpenTab().filter(tab -> tab instanceof PumpUpgradeTab.Advanced)

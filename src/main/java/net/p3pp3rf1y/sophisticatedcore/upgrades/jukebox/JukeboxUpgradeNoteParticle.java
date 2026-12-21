@@ -32,7 +32,7 @@ public class JukeboxUpgradeNoteParticle extends SingleQuadParticle {
 
 	@Override
 	public float getQuadSize(float scaleFactor) {
-		return quadSize * Mth.clamp((age + scaleFactor) / lifetime * 32.0F, 0.0F, 1.0F);
+		return quadSize * Math.clamp((age + scaleFactor) / lifetime * 32.0F, 0.0F, 1.0F);
 	}
 
 	@Override

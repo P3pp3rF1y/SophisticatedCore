@@ -15,7 +15,7 @@ import java.util.List;
 
 public abstract class SophisticatedModelProvider extends ModelProvider {
 	public SophisticatedModelProvider(PackOutput output, String modId) {
-		super(output, modId);
+		super(output.withModId(modId));
 	}
 
 	protected void generateCubeBottomTopReuseTopOnBottom(BlockModelGenerators blockModels, Block block) {

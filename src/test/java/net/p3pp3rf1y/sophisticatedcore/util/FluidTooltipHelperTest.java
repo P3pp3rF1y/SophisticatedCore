@@ -1,11 +1,12 @@
 package net.p3pp3rf1y.sophisticatedcore.util;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,17 +90,15 @@ class FluidTooltipHelperTest {
 		assertArrayEquals(new Object[]{"0", "27,900"}, contents(FluidTooltipHelper.getContentsTooltip(FluidStack.EMPTY, 27_900)).getArgs());
 	}
 
-	@SuppressWarnings("deprecation")
+	@SuppressWarnings("unchecked")
 	private static FluidStack fluid(int amount, boolean experience) {
-		FluidStack stack = mock(FluidStack.class);
 		Fluid fluid = mock(Fluid.class);
-		FluidType type = mock(FluidType.class);
-		when(stack.getAmount()).thenReturn(amount);
-		when(stack.getFluid()).thenReturn(fluid);
-		when(fluid.is(ModFluids.EXPERIENCE_TAG)).thenReturn(experience);
-		when(stack.getFluidType()).thenReturn(type);
-		when(type.getDescriptionId(stack)).thenReturn("fluid.test.contents");
-		return stack;
+		Holder<Fluid> holder = mock(Holder.Reference.class);
+		when(holder.value()).thenReturn(fluid);
+		when(holder.components()).thenReturn(DataComponentMap.EMPTY);
+		when(holder.is(ModFluids.EXPERIENCE_TAG)).thenReturn(experience);
+		when(fluid.getDescriptionId(any(FluidStack.class))).thenReturn("fluid.test.contents");
+		return new FluidStack(holder, amount);
 	}
 
 	private static TranslatableContents contents(Component component) {

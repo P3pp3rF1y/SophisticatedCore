@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -119,11 +120,12 @@ public class ItemDisplaySettingsTab extends SettingsTab<ItemDisplaySettingsConta
 
 		if (templateLoadHovered) {
 			return getSettingsContainer().getSettingsContainer().getSelectedTemplatesCategory(ItemDisplaySettingsCategory.class)
-					.filter(c -> c.getSlots().contains(slotNumber)).map(category -> category.getColor().getTextureDiffuseColor() & 0x00_FFFFFF | (80 << 24));
+					.filter(c -> c.getSlots().contains(slotNumber))
+					.map(category -> CommonColors.TEXTURE_TINT_COLORS.pick(category.getColor()) & 0x00_FFFFFF | (80 << 24));
 		}
 
 		return getSettingsContainer().isSlotSelected(slotNumber)
-				? Optional.of(getSettingsContainer().getColor().getTextureDiffuseColor() | (80 << 24))
+				? Optional.of(CommonColors.TEXTURE_TINT_COLORS.pick(getSettingsContainer().getColor()) | (80 << 24))
 				: Optional.empty();
 	}
 

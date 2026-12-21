@@ -79,11 +79,6 @@ public class RenderDataHandler {
 		this.renderDataChangeListener = renderDataChangeListener;
 	}
 
-	@Deprecated
-	public void setDisplayItemsChangeListener(Consumer<RenderDataHandler> renderUpdateChangeListener) {
-		setRenderUpdateChangeListener(renderUpdateChangeListener);
-	}
-
 	protected void save(boolean triggerChangeListener) {
 		saveHandler.accept(renderData);
 		renderDataChangeListener.run();

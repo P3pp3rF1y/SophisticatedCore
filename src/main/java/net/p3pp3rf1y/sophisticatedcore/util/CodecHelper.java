@@ -43,12 +43,15 @@ public class CodecHelper {
 	public static final PrimitiveCodec<Integer> STRING_ENCODED_INT = new PrimitiveCodec<>() {
 		@Override
 		public <T> DataResult<Integer> read(final DynamicOps<T> ops, final T input) {
-			return ops.getStringValue(input).map(s -> {
+			return ops.getStringValue(input).flatMap(s -> {
 				if (s.startsWith("i")) {
-					return Integer.parseInt(s.substring(1));
-				} else {
-					return Integer.parseInt(s);
+					try {
+						return DataResult.success(Integer.parseInt(s.substring(1)));
+					} catch (NumberFormatException e) {
+						return DataResult.error(() -> "Invalid integer map key: " + s);
+					}
 				}
+				return DataResult.error(() -> "Expected an i-prefixed integer map key: " + s);
 			});
 		}
 

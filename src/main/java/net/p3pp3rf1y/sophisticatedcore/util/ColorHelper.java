@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.util;
 
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 
 import java.util.List;
@@ -28,7 +29,7 @@ public class ColorHelper {
 		}
 
 		for (DyeColor dye : dyes) {
-			int dyeRgb = dye.getTextureDiffuseColor();
+			int dyeRgb = CommonColors.TEXTURE_TINT_COLORS.pick(dye);
 			int dyeRed = (dyeRgb >> 16) & 255;
 			int dyeGreen = (dyeRgb >> 8) & 255;
 			int dyeBlue = dyeRgb & 255;

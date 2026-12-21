@@ -14,24 +14,29 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.settings.SettingsHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeHandler;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.stack.StackUpgradeConfig;
+import net.p3pp3rf1y.sophisticatedcore.util.NoopStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.util.ValueIOHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
@@ -389,6 +394,27 @@ class ControllerLinkedStorageLifecycleTest {
 	}
 
 	@Test
+	void getStorageMemberPositionsIncludesOnlyThisControllersConnectedLinkedGroupMembers() {
+		TestController controller = new TestController();
+		TestController otherController = new TestController();
+		UUID sharedGroup = UUID.randomUUID();
+		BlockPos unconnectedMember = new BlockPos(10, 0, 0);
+		load(controller, savedGroup(sharedGroup, FIRST, List.of(FIRST, SECOND), 4));
+		load(otherController, savedGroup(sharedGroup, unconnectedMember, List.of(unconnectedMember), 4));
+
+		List<BlockPos> members = controller.members(FIRST);
+		List<BlockPos> membersFromSecondary = controller.members(SECOND);
+		List<BlockPos> unconnectedMembers = controller.members(unconnectedMember);
+
+		assertEquals(List.of(FIRST, SECOND), members);
+		assertEquals(members, membersFromSecondary);
+		assertTrue(unconnectedMembers.isEmpty());
+		assertFalse(controller.isStorageConnected(unconnectedMember));
+		assertEquals(List.of(FIRST), controller.getStoragePositions());
+		assertEquals(List.of(unconnectedMember), otherController.members(unconnectedMember));
+	}
+
+	@Test
 	void addStorageMakesNewGroupMemberAvailableWhileAnchorIsOffline() {
 		TestController controller = new TestController();
 		ServerLevel level = mock(ServerLevel.class);
@@ -411,6 +437,157 @@ class ControllerLinkedStorageLifecycleTest {
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
 			assertEquals(4, controller.size());
 		}
+	}
+
+	@Test
+	void reregisterStorageJoinsSharedInventoryOnTheOriginalAnchor() {
+		try (SharedInventoryJoin fixture = new SharedInventoryJoin()) {
+			fixture.arrange(SourceState.VALID);
+
+			fixture.controller.reregisterStorage(fixture.secondary);
+
+			assertEquals(List.of(FIRST), fixture.controller.getStoragePositions());
+			assertEquals(List.of(FIRST, SECOND), fixture.controller.members(FIRST));
+			assertEquals(4, fixture.controller.size());
+			verify(fixture.level, never()).getChunkSource();
+		}
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = SourceState.class, names = "VALID", mode = EnumSource.Mode.EXCLUDE)
+	void reregisterStorageDoesNotRefreshAnUnavailableOrStaleListenerSource(SourceState sourceState) {
+		try (SharedInventoryJoin fixture = new SharedInventoryJoin()) {
+			fixture.arrange(sourceState);
+
+			fixture.controller.reregisterStorage(fixture.secondary);
+
+			assertEquals(List.of(FIRST), fixture.controller.getStoragePositions());
+			assertEquals(List.of(FIRST, SECOND), fixture.controller.members(FIRST));
+			assertEquals(4, fixture.controller.getSlots(0));
+			assertEquals(4, fixture.controller.size());
+			verify(fixture.level, never()).getChunkSource();
+			verify(fixture.controller, never()).addStorageStacksAndRegisterListeners(FIRST);
+			verify(fixture.controller, never()).addStorageStacksAndRegisterListeners(SECOND);
+		}
+	}
+
+	@Test
+	void reregisterStorageKeepsNewKeysOnTheOriginalSharedSource() {
+		try (SharedInventoryJoin fixture = new SharedInventoryJoin()) {
+			fixture.arrange(SourceState.VALID);
+			fixture.controller.reregisterStorage(fixture.secondary);
+			ItemStackKey key = ItemStackKey.of(ItemResource.of(Items.DIAMOND));
+
+			fixture.shared.setStackInSlot(0, new ItemStack(Items.DIAMOND, 7));
+
+			assertEquals(Set.of(FIRST), fixture.controller.stackStorages.get(key));
+			verify(fixture.controller).addStorageStack(FIRST, key);
+			verify(fixture.controller, never()).addStorageStack(SECOND, key);
+		}
+	}
+
+	@Test
+	void extractRemovesTheKeyFromTheOriginalSharedSource() {
+		try (SharedInventoryJoin fixture = new SharedInventoryJoin()) {
+			fixture.arrange(SourceState.VALID);
+			fixture.controller.reregisterStorage(fixture.secondary);
+			ItemResource resource = ItemResource.of(Items.DIAMOND);
+			ItemStackKey key = ItemStackKey.of(resource);
+			fixture.shared.setStackInSlot(0, new ItemStack(Items.DIAMOND, 7));
+			int extracted;
+
+			try (Transaction tx = Transaction.openRoot()) {
+				extracted = fixture.controller.extract(resource, 7, tx);
+				tx.commit();
+			}
+
+			assertEquals(7, extracted);
+			assertTrue(fixture.shared.getResource(0).isEmpty());
+			assertFalse(fixture.controller.stackStorages.containsKey(key));
+			verify(fixture.controller).removeStorageStack(FIRST, key);
+			verify(fixture.controller, never()).removeStorageStack(SECOND, key);
+		}
+	}
+
+	private static final class SharedInventoryJoin implements AutoCloseable {
+		private final TestController controller = spy(new TestController());
+		private final ServerLevel level = mock(ServerLevel.class);
+		private final IStorageWrapper primaryWrapper = mock(IStorageWrapper.class);
+		private final IStorageWrapper secondaryWrapper = mock(IStorageWrapper.class);
+		private final IControllableStorage primary = liveStorage(level, FIRST, primaryWrapper);
+		private final IControllableStorage secondary = liveStorage(level, SECOND, secondaryWrapper);
+		private final InventoryHandler shared = realInventory();
+		private final UUID group = UUID.randomUUID();
+		private final MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class);
+
+		private void arrange(SourceState sourceState) {
+			controller.setLevel(level);
+			setInventory(primaryWrapper, shared);
+			setInventory(secondaryWrapper, realInventory());
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllerBoundable.class)).thenReturn(Optional.of(primary));
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllerBoundable.class)).thenReturn(Optional.of(secondary));
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(primary));
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(secondary));
+			controller.addStorage(FIRST);
+			controller.addStorage(SECOND);
+			when(primary.getControllerStorageKey()).thenReturn(new ControllerStorageKey(FIRST, group));
+			controller.reregisterStorage(primary);
+			switch (sourceState) {
+				case UNLOADED -> world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.empty());
+				case DIFFERENT_GROUP -> when(primary.getControllerStorageKey()).thenReturn(new ControllerStorageKey(FIRST, UUID.randomUUID()));
+				case DIFFERENT_CONTROLLER -> primary.setControllerPos(FIRST.above());
+				case VALID -> {
+				}
+			}
+			setInventory(secondaryWrapper, shared);
+			when(secondary.getControllerStorageKey()).thenReturn(new ControllerStorageKey(SECOND, group));
+			clearInvocations(controller);
+		}
+
+		@Override
+		public void close() {
+			world.close();
+		}
+	}
+
+	private enum SourceState {
+		VALID, UNLOADED, DIFFERENT_GROUP, DIFFERENT_CONTROLLER
+	}
+
+	private static IControllableStorage liveStorage(ServerLevel level, BlockPos pos, IStorageWrapper wrapper) {
+		IControllableStorage storage = refreshingStorage(level, wrapper);
+		when(storage.getStorageBlockPos()).thenReturn(pos);
+		when(storage.getControlledStorageBlockPos()).thenReturn(pos);
+		when(storage.getControllerStorageKey()).thenReturn(new ControllerStorageKey(pos));
+		AtomicReference<BlockPos> controllerPos = new AtomicReference<>();
+		when(storage.getControllerPos()).thenAnswer(invocation -> Optional.ofNullable(controllerPos.get()));
+		doAnswer(invocation -> {
+			controllerPos.set(invocation.getArgument(0));
+			return null;
+		}).when(storage).setControllerPos(any());
+		doAnswer(invocation -> {
+			controllerPos.set(null);
+			return null;
+		}).when(storage).removeControllerPos();
+		when(storage.canBeConnected()).thenReturn(true);
+		when(storage.canConnectStorages()).thenReturn(false);
+		return storage;
+	}
+
+	private static InventoryHandler realInventory() {
+		StackUpgradeConfig stackConfig = mock(StackUpgradeConfig.class);
+		return new InventoryHandler(4, NoopStorageWrapper.INSTANCE, new ContainerContents(), () -> {
+		}, 64, stackConfig) {
+			@Override
+			protected boolean isAllowed(ItemResource resource) {
+				return true;
+			}
+		};
+	}
+
+	private static void setInventory(IStorageWrapper wrapper, InventoryHandler inventory) {
+		when(wrapper.getInventoryForInputOutput()).thenReturn(inventory);
+		when(wrapper.getInventoryHandler()).thenReturn(inventory);
 	}
 
 	@Test

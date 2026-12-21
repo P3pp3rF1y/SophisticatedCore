@@ -164,7 +164,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 		serverUpdater.sendDataToServer(() -> {
 			CompoundTag tag = new CompoundTag();
 			tag.putBoolean(dataId, value);
-			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().getKey().identifier().toString());
+			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().key().identifier().toString());
 			return tag;
 		});
 	}
@@ -172,7 +172,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 	protected void sendDataToServer(Supplier<CompoundTag> dataSupplier) {
 		serverUpdater.sendDataToServer(() -> {
 			CompoundTag tag = dataSupplier.get();
-			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().getKey().identifier().toString());
+			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().key().identifier().toString());
 			return tag;
 		});
 	}
@@ -242,7 +242,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 
 	protected boolean isDifferentFilterLogicsData(CompoundTag data) {
 		return data.contains(DATA_COMPONENT_KEY)
-				&& !filterLogic.get().getAttributesComponent().getKey().identifier().toString().equals(data.getStringOr(DATA_COMPONENT_KEY, ""));
+				&& !filterLogic.get().getAttributesComponent().key().identifier().toString().equals(data.getStringOr(DATA_COMPONENT_KEY, ""));
 	}
 
 	public class TagSelectionSlot extends Slot implements IFilterSlot {
@@ -251,7 +251,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 		};
 
 		public TagSelectionSlot() {
-			super(new SimpleContainer(0), 0, -1, -1);
+			super(new SimpleContainer(0), 0, -1, -1, Section.CONTAINER);
 		}
 
 		public void setOnUpdate(Runnable onUpdate) {

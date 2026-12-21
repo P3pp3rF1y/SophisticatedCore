@@ -21,7 +21,7 @@ public class SlotSuppliedHandler extends Slot {
 	public final int slot;
 
 	public SlotSuppliedHandler(Supplier<ResourceHandler<ItemResource>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
-		super(emptyInventory, 0, xPosition, yPosition);
+		super(emptyInventory, 0, xPosition, yPosition, Section.CONTAINER);
 		this.itemHandlerSupplier = itemHandlerSupplier;
 		this.slot = slot;
 	}

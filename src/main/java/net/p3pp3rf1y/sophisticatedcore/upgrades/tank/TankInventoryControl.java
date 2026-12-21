@@ -3,6 +3,7 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.client.fluid.FluidTintSource;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeInventoryControlBase;
@@ -63,6 +65,10 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		return pos.x() + 9;
 	}
 
+	public Rect2i getFluidBounds() {
+		return new Rect2i(screen.getGuiLeft() + getTankLeft() + 1, screen.getGuiTop() + pos.y() + 1, 16, height - 2);
+	}
+
 	@Override
 	public boolean handleMouseReleased(MouseButtonEvent event) {
 		if (event.x() < screen.getGuiLeft() + getTankLeft() || event.x() >= screen.getGuiLeft() + getTankLeft() + 18 || event.y() < screen.getGuiTop() + pos.y()
@@ -93,9 +99,8 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 			contents = FluidStack.EMPTY;
 		}
 
-		int screenX = screen.getGuiLeft() + pos.x() + 10;
-		int screenY = screen.getGuiTop() + pos.y() + 1;
-		if (mouseX >= screenX && mouseX < screenX + 16 && mouseY >= screenY && mouseY < screenY + height - 2) {
+		Rect2i bounds = getFluidBounds();
+		if (mouseX >= bounds.getX() && mouseX < bounds.getX() + bounds.getWidth() && mouseY >= bounds.getY() && mouseY < bounds.getY() + bounds.getHeight()) {
 			List<Component> tooltip = new ArrayList<>();
 			if (!contents.isEmpty()) {
 				tooltip.add(contents.getHoverName());
@@ -119,7 +124,7 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		int color = fluidModel.tintSource() instanceof FluidTintSource fluidTintSource
 				? fluidTintSource.colorAsStack(contents)
 				: fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
-		int fluidY = fluid.getFluidType().isLighterThanAir() ? y : y + height - displayLevel;
+		int fluidY = fluid.builtInRegistryHolder().is(Tags.Fluids.LIGHTER_THAN_AIR) ? y : y + height - displayLevel;
 		GuiHelper.renderTiledSprite(guiGraphics, still, color, x, fluidY, displayLevel);
 	}
 }

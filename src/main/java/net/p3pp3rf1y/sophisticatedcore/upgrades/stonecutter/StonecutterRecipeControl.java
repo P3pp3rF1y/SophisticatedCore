@@ -14,6 +14,6 @@ public class StonecutterRecipeControl extends BlockConverterRecipeControl<Stonec
 
 	@Override
 	protected SoundEvent getSelectRecipeSound() {
-		return SoundEvents.UI_STONECUTTER_SELECT_RECIPE;
+		return SoundEvents.UI_STONECUTTER_SELECT_RECIPE.value();
 	}
 }

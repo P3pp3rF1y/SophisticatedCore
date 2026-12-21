@@ -3,7 +3,6 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.battery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -110,7 +109,7 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 
 	@Override
 	public void forceUpdateBatteryRenderData() {
-		RenderData.BatteryRenderData batteryRenderData = new RenderData.BatteryRenderData(Mth.clamp((float) energyStored / getCapacityAsLong(), 0, 1));
+		RenderData.BatteryRenderData batteryRenderData = new RenderData.BatteryRenderData(Math.clamp((float) energyStored / getCapacityAsLong(), 0, 1));
 		updateBatteryRenderDataCallback.accept(batteryRenderData);
 	}
 

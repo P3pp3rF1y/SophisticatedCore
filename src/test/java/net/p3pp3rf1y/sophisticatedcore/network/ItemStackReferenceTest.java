@@ -35,7 +35,7 @@ class ItemStackReferenceTest {
 		menu = mock(StorageContainerMenuBase.class);
 		player.containerMenu = menu;
 		stack = mock(ItemStack.class);
-		Slot realSlot = new Slot(new SimpleContainer(stack), 0, 0, 0);
+		Slot realSlot = new Slot(new SimpleContainer(stack), 0, 0, 0, Slot.Section.CONTAINER);
 		when(menu.getTotalSlotsNumber()).thenReturn(2);
 		when(menu.getSlot(0)).thenReturn(realSlot);
 		when(menu.stillValid(player)).thenReturn(true);

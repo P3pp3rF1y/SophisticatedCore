@@ -76,7 +76,6 @@ public class SophisticatedCore {
 		ServerLevel world = event.getServer().getLevel(Level.OVERWORLD);
 		if (world != null) {
 			StorageWrapperRepository.clearCache();
-			Config.COMMON.saveIfChanged();
 		}
 	}
 

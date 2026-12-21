@@ -220,7 +220,7 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 		private final ContainerLevelAccess worldPosCallable;
 
 		public ResultSlot(ContainerLevelAccess worldPosCallable) {
-			super(resultInventory, 1, -1, -1);
+			super(resultInventory, 1, -1, -1, Section.RESULT);
 			this.worldPosCallable = worldPosCallable;
 		}
 
