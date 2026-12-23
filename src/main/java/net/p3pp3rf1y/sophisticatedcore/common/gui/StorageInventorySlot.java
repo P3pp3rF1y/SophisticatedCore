@@ -37,8 +37,13 @@ public class StorageInventorySlot extends SlotItemHandler {
 	}
 
 	@Override
+	public int getMaxStackSize() {
+		return Math.max(0, super.getMaxStackSize());
+	}
+
+	@Override
 	public int getMaxStackSize(ItemStack stack) {
-		return inventoryHandler.getStackLimit(slotIndex, stack);
+		return Math.max(0, inventoryHandler.getStackLimit(slotIndex, stack));
 	}
 
 	@Override
@@ -46,6 +51,9 @@ public class StorageInventorySlot extends SlotItemHandler {
 		if (!stack.isEmpty() && mayPlace(stack)) {
 			ItemStack itemstack = getItem();
 			int i = Math.min(Math.min(maxCount, stack.getCount()), getMaxStackSize(stack) - itemstack.getCount());
+			if (i <= 0) {
+				return stack;
+			}
 			if (itemstack.isEmpty()) {
 				set(stack.split(i));
 			} else if (ItemStack.isSameItemSameTags(itemstack, stack)) {
