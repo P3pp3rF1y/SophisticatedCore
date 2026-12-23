@@ -840,7 +840,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				inaccessibleSlots.add(slot);
 			}
 			ItemStack stackInSlot = inventoryHandler.getStackInSlot(slot);
-			int stackLimit = inventoryHandler.getStackLimit(slot, stackInSlot);
+			int stackLimit = Math.max(0, inventoryHandler.getStackLimit(slot, stackInSlot));
 			if (stackLimit != inventoryHandler.getBaseStackLimit(stackInSlot)) {
 				slotLimitOverrides.put(slot, stackLimit);
 			}
