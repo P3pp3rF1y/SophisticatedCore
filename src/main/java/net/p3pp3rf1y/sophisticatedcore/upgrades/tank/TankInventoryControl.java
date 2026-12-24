@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -7,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraftforge.fluids.FluidStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
@@ -23,6 +23,7 @@ import java.util.Optional;
 @SuppressWarnings("PMD.UnnecessaryImport")
 public class TankInventoryControl extends UpgradeInventoryControlBase {
 	private static final TextureBlitData OVERLAY = new TextureBlitData(GuiHelper.GUI_CONTROLS, Dimension.SQUARE_256, new UV(47, 30), new Dimension(16, 18));
+	private static final TextureBlitData GHOST_OVERLAY = new TextureBlitData(GuiHelper.GUI_CONTROLS, new UV(77, 0), Dimension.SQUARE_16);
 	private final int upgradeSlot;
 	private final TankUpgradeContainer container;
 	private final Position pos;
@@ -43,6 +44,20 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 	}
 
 	public static void renderTank(GuiGraphics guiGraphics, int x, int y, int height, FluidStack contents, int capacity) {
+		renderTank(guiGraphics, x, y, height, contents, capacity, FluidStack.EMPTY);
+	}
+
+	public static void renderTank(GuiGraphics guiGraphics, int x, int y, int height, FluidStack contents, int capacity, FluidStack remembered) {
+		if (contents.isEmpty() && !remembered.isEmpty()) {
+			renderTank(guiGraphics, x, y, height, remembered.copy(), 0.5F, true);
+		} else {
+			FluidStack displayed = capacity > 0 ? contents : FluidStack.EMPTY;
+			float fillRatio = displayed.isEmpty() ? 0 : (float) displayed.getAmount() / capacity;
+			renderTank(guiGraphics, x, y, height, displayed, fillRatio, false);
+		}
+	}
+
+	private static void renderTank(GuiGraphics guiGraphics, int x, int y, int height, FluidStack contents, float fillRatio, boolean preview) {
 		GuiHelper.blit(guiGraphics, x, y, GuiHelper.BAR_BACKGROUND_TOP, 18, height < 36 ? height / 2 : 18);
 		int yOffset = 18;
 		for (int remaining = height - 36; remaining > 0; remaining -= 18) {
@@ -52,15 +67,37 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		}
 		GuiHelper.blit(guiGraphics, x, y + (height < 36 ? height / 2 : yOffset), GuiHelper.BAR_BACKGROUND_BOTTOM, 18, height < 36 ? height / 2 : 18);
 
-		renderFluid(guiGraphics, x + 1, y + 1, height - 2, contents, capacity);
+		int fluidX = x + 1;
+		int fluidY = y + 1;
+		int interiorHeight = height - 2;
+		int displayHeight = (int) (interiorHeight * fillRatio);
+		boolean hasFluid = !contents.isEmpty();
+		if (hasFluid) {
+			fluidY += contents.getFluid().getFluidType().isLighterThanAir() ? 0 : interiorHeight - displayHeight;
+			renderFluid(guiGraphics, fluidX, fluidY, displayHeight, contents);
+		}
 
 		guiGraphics.pose().pushPose();
 		guiGraphics.pose().translate(0, 0, 100);
 		for (yOffset = 0; yOffset < height; yOffset += 18) {
-			guiGraphics.blit(OVERLAY.getTextureName(), x + 1, y + yOffset, OVERLAY.getU(), OVERLAY.getV(), OVERLAY.getWidth(), Math.min(18, height - yOffset),
+			guiGraphics.blit(OVERLAY.getTextureName(), fluidX, y + yOffset, OVERLAY.getU(), OVERLAY.getV(), OVERLAY.getWidth(), Math.min(18, height - yOffset),
 					OVERLAY.getTextureWidth(), OVERLAY.getTextureHeight());
 		}
 		guiGraphics.pose().popPose();
+
+		if (preview && hasFluid) {
+			int tileHeight = GHOST_OVERLAY.getHeight();
+			guiGraphics.pose().pushPose();
+			guiGraphics.pose().translate(0, 0, 101);
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+			for (int offset = 0; offset < displayHeight; offset += tileHeight) {
+				guiGraphics.blit(GHOST_OVERLAY.getTextureName(), fluidX, fluidY + offset, GHOST_OVERLAY.getU(), GHOST_OVERLAY.getV(), GHOST_OVERLAY.getWidth(),
+						Math.min(tileHeight, displayHeight - offset), GHOST_OVERLAY.getTextureWidth(), GHOST_OVERLAY.getTextureHeight());
+			}
+			RenderSystem.disableBlend();
+			guiGraphics.pose().popPose();
+		}
 	}
 
 	private int getTankLeft() {
@@ -109,18 +146,10 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		}
 	}
 
-	private static void renderFluid(GuiGraphics guiGraphics, int x, int y, int height, FluidStack contents, int capacity) {
-		if (contents.isEmpty()) {
-			return;
-		}
-
-		Fluid fluid = contents.getFluid();
-		int fill = contents.getAmount();
-		int displayLevel = (int) (height * ((float) fill / capacity));
-		IClientFluidTypeExtensions renderProperties = IClientFluidTypeExtensions.of(fluid);
+	private static void renderFluid(GuiGraphics guiGraphics, int x, int y, int height, FluidStack contents) {
+		IClientFluidTypeExtensions renderProperties = IClientFluidTypeExtensions.of(contents.getFluid());
 		ResourceLocation texture = renderProperties.getStillTexture(contents);
 		TextureAtlasSprite still = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(texture);
-		int fluidY = fluid.getFluidType().isLighterThanAir() ? y : y + height - displayLevel;
-		GuiHelper.renderTiledFluidTextureAtlas(guiGraphics, still, renderProperties.getTintColor(contents), x, fluidY, displayLevel);
+		GuiHelper.renderTiledFluidTextureAtlas(guiGraphics, still, renderProperties.getTintColor(contents), x, y, height);
 	}
 }
