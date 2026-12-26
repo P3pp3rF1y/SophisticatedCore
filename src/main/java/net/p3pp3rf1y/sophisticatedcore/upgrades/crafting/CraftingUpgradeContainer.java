@@ -51,7 +51,7 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 				public void set(ItemStack stack) {
 					super.set(stack);
 					craftMatrix.setChanged();
-					updateCraftingResult(player.level(), player, craftMatrix, craftResult, craftingResultSlot);
+					onCraftMatrixChanged(craftMatrix);
 				}
 
 				@Override
@@ -169,7 +169,18 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 	}
 
 	private void onCraftMatrixChanged(Container iInventory) {
+		if (!player.level().isClientSide()) {
+			recipeInputsChanged(craftMatrix);
+		}
 		updateCraftingResult(player.level(), player, craftMatrix, craftResult, craftingResultSlot);
+	}
+
+	@Override
+	public void refreshRecipeResult() {
+		if (recipeInputsChanged(craftMatrix)) {
+			craftMatrix.setChanged();
+			updateCraftingResult(player.level(), player, craftMatrix, craftResult, craftingResultSlot);
+		}
 	}
 
 	private void updateCraftingResult(Level level, Player player, CraftingContainer inventory, ResultContainer inventoryResult, ResultSlot craftingResultSlot) {
@@ -226,16 +237,19 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 		if (resultIndex < 0 || resultIndex >= matchedCraftingResults.size()) {
 			return;
 		}
-		selectedCraftingResultIndex = resultIndex;
-		lastRecipe = matchedCraftingRecipes.get(resultIndex);
+		RecipeHolder<CraftingRecipe> recipe = matchedCraftingRecipes.get(resultIndex);
 		if (player instanceof ServerPlayer serverPlayer) {
-			ItemStack result = matchedCraftingResults.get(resultIndex).copy();
-			craftingResultSlot.set(result);
-			// noinspection DataFlowIssue - lastRecipe can't be null here as there's always a recipe in list for the result
-			craftResult.setRecipeUsed(serverPlayer, lastRecipe);
+			craftMatrix.setChanged();
+			CraftingInput input = craftMatrix.asCraftInput();
+			if (!recipe.value().matches(input, player.level()) || !craftResult.setRecipeUsed(serverPlayer, recipe)) {
+				return;
+			}
+			craftingResultSlot.set(recipe.value().assemble(input));
 		} else {
 			sendDataToServer(() -> NBTHelper.putInt(new CompoundTag(), DATA_SELECT_RESULT, resultIndex));
 		}
+		selectedCraftingResultIndex = resultIndex;
+		lastRecipe = recipe;
 	}
 
 	@Override
