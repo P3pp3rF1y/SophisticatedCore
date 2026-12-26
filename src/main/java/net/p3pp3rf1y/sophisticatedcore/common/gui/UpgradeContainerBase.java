@@ -1,6 +1,8 @@
 package net.p3pp3rf1y.sophisticatedcore.common.gui;
 
+import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +25,7 @@ public abstract class UpgradeContainerBase<W extends IUpgradeWrapper, C extends 
 	protected final Player player;
 	private final UpgradeContainerType<W, C> type;
 	private boolean isOpen = false;
+	private List<ItemStack> recipeInputs = List.of();
 
 	protected UpgradeContainerBase(Player player, int upgradeContainerId, W upgradeWrapper, UpgradeContainerType<W, C> type) {
 		this.upgradeContainerId = upgradeContainerId;
@@ -67,6 +70,30 @@ public abstract class UpgradeContainerBase<W extends IUpgradeWrapper, C extends 
 
 	public void onInit() {
 		// noop by default
+	}
+
+	public void refreshRecipeResult() {
+		// noop for upgrades without a recipe
+	}
+
+	protected boolean recipeInputsChanged(Container inputs) {
+		int size = inputs.getContainerSize();
+		boolean changed = recipeInputs.size() != size;
+		if (changed) {
+			recipeInputs = NonNullList.withSize(size, ItemStack.EMPTY);
+		}
+		for (int slot = 0; slot < size; slot++) {
+			ItemStack input = inputs.getItem(slot);
+			if (!ItemStack.matches(recipeInputs.get(slot), input)) {
+				recipeInputs.set(slot, input.copy());
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	protected void invalidateRecipeInputs() {
+		recipeInputs = List.of();
 	}
 
 	public abstract void handlePacket(CompoundTag data);
