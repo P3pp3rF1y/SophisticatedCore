@@ -19,6 +19,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
@@ -126,6 +127,50 @@ class CraftingUpgradeContainerTest {
 		}
 	}
 
+	@Test
+	void broadcastRefreshesAnotherViewersResultAfterSharedInputChanges() {
+		try (Fixture fixture = new Fixture(64)) {
+			CraftingUpgradeContainer observer = fixture.openForAnotherPlayer();
+			Slot preview = observer.getSlots().getLast();
+			TestStorageMenu observerMenu = new TestStorageMenu((ServerPlayer) observer.getPlayer(), observer, new SimpleContainer(2));
+			assertEquals(64, preview.getItem().getCount());
+
+			ItemStack changedBook = fixture.inventory.getStackInSlot(4).copy();
+			changedBook.set(DataComponents.DAMAGE, 12);
+			fixture.container.getSlots().get(4).set(changedBook);
+			observerMenu.broadcastChanges();
+			assertEquals(12, fixture.result.getItem().getCount());
+			assertEquals(12, preview.getItem().getCount());
+			assertTrue(ItemStack.matches(changedBook, fixture.inventory.getStackInSlot(4)));
+
+			fixture.container.getSlots().get(4).set(ItemStack.EMPTY);
+			observerMenu.broadcastChanges();
+			assertTrue(fixture.result.getItem().isEmpty());
+			assertTrue(preview.getItem().isEmpty());
+		}
+	}
+
+	@Test
+	void quickMoveUsesCurrentSharedInputsBeforeTheNextBroadcast() {
+		try (Fixture fixture = new Fixture(64)) {
+			CraftingUpgradeContainer observer = fixture.openForAnotherPlayer();
+			ServerPlayer observerPlayer = (ServerPlayer) observer.getPlayer();
+			Slot preview = observer.getSlots().getLast();
+			SimpleContainer destination = new SimpleContainer(2);
+			TestStorageMenu observerMenu = new TestStorageMenu(observerPlayer, observer, destination);
+			assertEquals(64, preview.getItem().getCount());
+
+			ItemStack changedBook = fixture.inventory.getStackInSlot(4).copy();
+			changedBook.set(DataComponents.DAMAGE, 12);
+			fixture.container.getSlots().get(4).set(changedBook);
+			ItemStack transferred = observerMenu.quickMoveStack(observerPlayer, preview.index);
+
+			assertEquals(12, transferred.getCount());
+			assertTrue(ItemStack.matches(transferred, destination.getItem(1)));
+			assertTrue(preview.getItem().isEmpty());
+		}
+	}
+
 	private static class Fixture implements AutoCloseable {
 		private final ServerPlayer player = mock(ServerPlayer.class);
 		private final StatefulComponentItemHandler inventory = new StatefulComponentItemHandler(new ItemStack(Items.CHEST), DataComponents.CONTAINER, 9);
@@ -174,6 +219,15 @@ class CraftingUpgradeContainerTest {
 			menu = new TestStorageMenu(player, container, destination);
 		}
 
+		private CraftingUpgradeContainer openForAnotherPlayer() {
+			ServerPlayer observer = mock(ServerPlayer.class);
+			Level level = player.level();
+			when(observer.level()).thenReturn(level);
+			CraftingUpgradeContainer observerContainer = new CraftingUpgradeContainer(observer, 0, container.getUpgradeWrapper(), container.getType());
+			observerContainer.onInit();
+			return observerContainer;
+		}
+
 		@Override
 		public void close() {
 			recipeHelper.close();
@@ -204,6 +258,12 @@ class CraftingUpgradeContainerTest {
 		@Override
 		protected void removeOpenTabIfKeepOff() {
 			// No persisted tab state is needed for result transfer.
+		}
+
+		@Override
+		public boolean hasSomethingMessedWithStorage() {
+			// The fixture omits the standard player and storage slots.
+			return false;
 		}
 
 		@Override

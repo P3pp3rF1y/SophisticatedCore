@@ -31,6 +31,11 @@ public abstract class BlockConverterUpgradeContainer<R extends SingleItemRecipe,
 		return recipeContainer;
 	}
 
+	@Override
+	public void refreshRecipeResult() {
+		recipeContainer.refreshRecipeResult();
+	}
+
 	protected abstract RC createRecipeContainer(ContainerLevelAccess worldPosCallable);
 
 	@Override

@@ -14,9 +14,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleItemRecipe;
@@ -44,7 +42,7 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 	private final ResultContainer resultInventory = new ResultContainer();
 	private List<RecipeHolder<R>> recipes = Lists.newArrayList();
 	private final DataSlot selectedRecipe = DataSlot.standalone();
-	private Item inputItem = Items.AIR;
+	private ItemStack lastInput = ItemStack.EMPTY;
 	private final CraftingItemHandler inputInventory;
 	private Runnable inventoryUpdateListener = () -> {
 	};
@@ -101,15 +99,22 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 	private void onCraftMatrixChanged(Container inventory, boolean countIncreased) {
 		ItemStack stack = inputSlot.getItem();
 		if (shouldRefreshRecipes(stack, countIncreased)) {
-			inputItem = stack.getItem();
 			updateAvailableRecipes(inventory, stack);
 		}
+		lastInput = stack.copy();
 		updateClientRecentResults(stack);
 		inventoryUpdateListener.run();
 	}
 
+	void refreshRecipeResult() {
+		ItemStack input = inputInventory.getItem(0);
+		if (!ItemStack.matches(lastInput, input)) {
+			onCraftMatrixChanged(inputInventory, input.getCount() > lastInput.getCount());
+		}
+	}
+
 	protected boolean shouldRefreshRecipes(ItemStack itemstack, boolean countIncreased) {
-		return itemstack.getItem() != inputItem;
+		return !ItemStack.isSameItemSameComponents(itemstack, lastInput);
 	}
 
 	private void updateAvailableRecipes(Container inventory, ItemStack stack) {
@@ -155,6 +160,9 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 	}
 
 	public boolean selectRecipe(int recipeIndex) {
+		if (!level.isClientSide) {
+			refreshRecipeResult();
+		}
 		if (isIndexInRecipeBounds(recipeIndex)) {
 			selectedRecipe.set(recipeIndex);
 			setLastSelectedRecipeId.accept(recipes.get(recipeIndex).id());
