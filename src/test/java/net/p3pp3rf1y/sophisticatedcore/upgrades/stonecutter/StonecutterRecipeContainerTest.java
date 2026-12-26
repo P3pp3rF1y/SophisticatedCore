@@ -42,6 +42,38 @@ class StonecutterRecipeContainerTest {
 	}
 
 	@Test
+	void sharedInputRefreshKeepsStoredRecipeSelectionAcrossCountChanges() {
+		ItemStackHandler sharedInputs = new ItemStackHandler(1);
+		ResourceLocation recipeId = new ResourceLocation("test", "stone_bricks");
+		StonecutterUpgradeWrapper wrapper = mock(StonecutterUpgradeWrapper.class);
+		when(wrapper.getInputInventory()).thenReturn(sharedInputs);
+		when(wrapper.getRecipeId()).thenReturn(Optional.of(recipeId));
+		StonecutterUpgradeContainer upgrade = mock(StonecutterUpgradeContainer.class);
+		when(upgrade.getUpgradeWrapper()).thenReturn(wrapper);
+		Level level = mock(Level.class);
+		RecipeManager manager = mock(RecipeManager.class);
+		when(level.getRecipeManager()).thenReturn(manager);
+		when(level.registryAccess()).thenReturn(RegistryAccess.EMPTY);
+		StonecutterRecipe recipe = mock(StonecutterRecipe.class);
+		when(recipe.getId()).thenReturn(recipeId);
+		when(recipe.assemble(any(Container.class), eq(RegistryAccess.EMPTY))).thenReturn(new ItemStack(Items.STONE_BRICKS));
+		when(manager.getRecipesFor(eq(RecipeType.STONECUTTING), any(Container.class), eq(level))).thenReturn(List.of(recipe));
+		RecipeHelper.setLevel(level);
+		StonecutterRecipeContainer observer = new StonecutterRecipeContainer(upgrade, slot -> {
+		}, mock(IServerUpdater.class), ContainerLevelAccess.NULL, level);
+
+		sharedInputs.setStackInSlot(0, new ItemStack(Items.STONE, 2));
+		observer.refreshRecipeResult();
+		assertEquals(0, observer.getSelectedRecipe());
+		assertTrue(observer.getOutputSlot().getItem().is(Items.STONE_BRICKS));
+
+		sharedInputs.extractItem(0, 1, false);
+		observer.refreshRecipeResult();
+		assertEquals(recipeId, observer.getRecipeList().get(observer.getSelectedRecipe()).getId());
+		assertTrue(observer.getOutputSlot().getItem().is(Items.STONE_BRICKS));
+	}
+
+	@Test
 	void updateAvailableRecipesResetsStateWhenRemovingInputAfterImmutableRecipeList() {
 		ItemStackHandler inputInventory = new ItemStackHandler(1);
 		StonecutterUpgradeWrapper upgradeWrapper = mock(StonecutterUpgradeWrapper.class);

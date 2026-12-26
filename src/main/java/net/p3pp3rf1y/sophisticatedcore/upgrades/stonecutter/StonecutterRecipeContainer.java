@@ -14,9 +14,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.Level;
@@ -43,7 +41,7 @@ public class StonecutterRecipeContainer {
 	private final ResultContainer resultInventory = new ResultContainer();
 	private List<StonecutterRecipe> recipes = Lists.newArrayList();
 	private final DataSlot selectedRecipe = DataSlot.standalone();
-	private Item inputItem = Items.AIR;
+	private ItemStack lastInput = ItemStack.EMPTY;
 	private final CraftingItemHandler inputInventory;
 	private Runnable inventoryUpdateListener = () -> {
 	};
@@ -55,7 +53,7 @@ public class StonecutterRecipeContainer {
 	public StonecutterRecipeContainer(StonecutterUpgradeContainer upgradeContainer, Consumer<Slot> addSlot, IServerUpdater serverUpdater,
 			ContainerLevelAccess worldPosCallable, Level level) {
 		this.upgradeContainer = upgradeContainer;
-		inputSlot = new SlotSuppliedHandler(upgradeContainer.getUpgradeWrapper()::getInputInventory, 0, -1, -1) {
+		inputSlot = new SlotSuppliedHandler(() -> upgradeContainer.getUpgradeWrapper().getInputInventory(), 0, -1, -1) {
 			@Override
 			public void setChanged() {
 				super.setChanged();
@@ -74,24 +72,30 @@ public class StonecutterRecipeContainer {
 		this.serverUpdater = serverUpdater;
 		this.level = level;
 		addSlot.accept(inputSlot);
-		inputInventory = new CraftingItemHandler(upgradeContainer.getUpgradeWrapper()::getInputInventory, this::onCraftMatrixChanged);
+		inputInventory = new CraftingItemHandler(() -> upgradeContainer.getUpgradeWrapper().getInputInventory(), this::onCraftMatrixChanged);
 		outputSlot = new ResultSlot(worldPosCallable);
 		addSlot.accept(outputSlot);
 
-		getLastSelectedRecipeId = upgradeContainer.getUpgradeWrapper()::getRecipeId;
-		setLastSelectedRecipeId = upgradeContainer.getUpgradeWrapper()::setRecipeId;
+		getLastSelectedRecipeId = () -> upgradeContainer.getUpgradeWrapper().getRecipeId();
+		setLastSelectedRecipeId = id -> upgradeContainer.getUpgradeWrapper().setRecipeId(id);
 
 		onCraftMatrixChanged(inputInventory);
 	}
 
 	private void onCraftMatrixChanged(Container inventoryIn) {
 		ItemStack itemstack = inputSlot.getItem();
-		if (itemstack.getItem() != inputItem) {
-			inputItem = itemstack.getItem();
+		if (!ItemStack.matches(lastInput, itemstack)) {
+			lastInput = itemstack.copy();
 			updateAvailableRecipes(inventoryIn, itemstack);
 		}
 		refreshRecentResultsFromClientCache();
 		inventoryUpdateListener.run();
+	}
+
+	void refreshRecipeResult() {
+		if (!ItemStack.matches(lastInput, inputSlot.getItem())) {
+			onCraftMatrixChanged(inputInventory);
+		}
 	}
 
 	private void updateAvailableRecipes(Container inventory, ItemStack stack) {
@@ -136,6 +140,9 @@ public class StonecutterRecipeContainer {
 	}
 
 	public boolean selectRecipe(int recipeIndex) {
+		if (!level.isClientSide) {
+			refreshRecipeResult();
+		}
 		if (isIndexInRecipeBounds(recipeIndex)) {
 			selectedRecipe.set(recipeIndex);
 			setLastSelectedRecipeId.accept(recipes.get(recipeIndex).getId());

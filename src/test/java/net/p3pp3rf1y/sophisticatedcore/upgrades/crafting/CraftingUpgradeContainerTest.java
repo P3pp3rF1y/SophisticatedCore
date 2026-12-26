@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 import net.minecraftforge.items.ItemStackHandler;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
@@ -125,6 +126,67 @@ class CraftingUpgradeContainerTest {
 		}
 	}
 
+	@Test
+	void broadcastRefreshesAnotherViewersResultAfterSharedInputChanges() {
+		try (Fixture fixture = new Fixture(64)) {
+			ServerPlayer observer = mock(ServerPlayer.class);
+			Level level = fixture.player.level();
+			when(observer.level()).thenReturn(level);
+			CraftingUpgradeContainer observerContainer = new CraftingUpgradeContainer(observer, 0, fixture.container.getUpgradeWrapper(),
+					fixture.container.getType());
+			observerContainer.onInit();
+			TestStorageMenu observerMenu = new TestStorageMenu(observer, observerContainer, new SimpleContainer(2));
+			Slot preview = observerContainer.getSlots().get(9);
+			assertTrue(ItemStack.matches(new ItemStack(Items.REDSTONE, 64), preview.getItem()));
+
+			Slot hostInput = fixture.container.getSlots().get(4);
+			ItemStack changedBook = hostInput.getItem().copy();
+			changedBook.setDamageValue(12);
+			hostInput.set(changedBook);
+			ItemStack inputBeforeBroadcast = hostInput.getItem().copy();
+			ItemStack paperBeforeBroadcast = fixture.inventory.getStackInSlot(0).copy();
+
+			observerMenu.broadcastChanges();
+			ItemStack expectedResult = new ItemStack(Items.REDSTONE, 12);
+			assertTrue(ItemStack.matches(expectedResult, fixture.result.getItem()));
+			assertTrue(ItemStack.matches(expectedResult, preview.getItem()));
+			assertTrue(ItemStack.matches(inputBeforeBroadcast, fixture.inventory.getStackInSlot(4)));
+			assertTrue(ItemStack.matches(paperBeforeBroadcast, fixture.inventory.getStackInSlot(0)));
+
+			hostInput.set(ItemStack.EMPTY);
+			observerMenu.broadcastChanges();
+			assertTrue(fixture.result.getItem().isEmpty());
+			assertTrue(preview.getItem().isEmpty());
+			assertTrue(fixture.inventory.getStackInSlot(4).isEmpty());
+			assertTrue(ItemStack.matches(paperBeforeBroadcast, fixture.inventory.getStackInSlot(0)));
+		}
+	}
+
+	@Test
+	void secondViewerQuickMovesTheResultForTheCurrentSharedInput() {
+		try (Fixture fixture = new Fixture(64)) {
+			ServerPlayer observer = mock(ServerPlayer.class);
+			Level level = fixture.player.level();
+			when(observer.level()).thenReturn(level);
+			CraftingUpgradeContainer observerContainer = new CraftingUpgradeContainer(observer, 0, fixture.container.getUpgradeWrapper(),
+					fixture.container.getType());
+			observerContainer.onInit();
+			SimpleContainer destination = new SimpleContainer(2);
+			TestStorageMenu observerMenu = new TestStorageMenu(observer, observerContainer, destination);
+			Slot preview = observerContainer.getSlots().get(9);
+			assertEquals(64, preview.getItem().getCount());
+
+			ItemStack changedBook = fixture.inventory.getStackInSlot(4).copy();
+			changedBook.setDamageValue(12);
+			fixture.container.getSlots().get(4).set(changedBook);
+			ItemStack transferred = observerMenu.quickMoveStack(observer, preview.index);
+
+			assertEquals(12, transferred.getCount());
+			assertTrue(ItemStack.matches(transferred, destination.getItem(1)));
+			assertTrue(preview.getItem().isEmpty());
+		}
+	}
+
 	private static class Fixture implements AutoCloseable {
 		private final ServerPlayer player = mock(ServerPlayer.class);
 		private final ItemStackHandler inventory = new ItemStackHandler(9);
@@ -229,6 +291,12 @@ class CraftingUpgradeContainerTest {
 
 		@Override
 		protected boolean storageItemHasChanged() {
+			return false;
+		}
+
+		@Override
+		public boolean hasSomethingMessedWithStorage() {
+			// The fixture omits the standard player and storage slots.
 			return false;
 		}
 

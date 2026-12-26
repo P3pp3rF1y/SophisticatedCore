@@ -769,11 +769,14 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		}
 		ItemStack itemstack = ItemStack.EMPTY;
 		Slot slot = getSlot(index);
+		Optional<UpgradeContainerBase<?, ?>> upgradeContainer = getSlotUpgradeContainer(slot);
+		if (!isClientSide()) {
+			upgradeContainer.ifPresent(UpgradeContainerBase::refreshRecipeResult);
+		}
 		if (slot instanceof IFilterSlot || !slot.isActive() || !slot.mayPickup(player)) {
 			return ItemStack.EMPTY;
 		}
 		if (slot.hasItem()) {
-			Optional<UpgradeContainerBase<?, ?>> upgradeContainer = getSlotUpgradeContainer(slot);
 			ItemStack slotStack = upgradeContainer.map(c -> c.getSlotStackToTransfer(slot)).orElse(slot.getItem());
 			if (upgradeContainer.isPresent() && player instanceof ServerPlayer serverPlayer) {
 				EnderLinkerEndpointRecipe.issueCraftClaim(serverPlayer, slotStack);
@@ -1044,6 +1047,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	@Override
 	public void sendAllDataToRemote() {
+		refreshUpgradeRecipeResults();
 		for (int i = 0; i < getInventorySlotsSize(); ++i) {
 			ItemStack stack = slots.get(i).getItem();
 			remoteSlots.set(i, stack.copy());
@@ -1219,6 +1223,9 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		if (slotId >= getTotalSlotsNumber()) {
 			return;
 		}
+		if (!isClientSide() && clickType != ClickType.QUICK_MOVE && isUpgradeSettingsSlot(slotId)) {
+			getSlotUpgradeContainer(getSlot(slotId)).ifPresent(UpgradeContainerBase::refreshRecipeResult);
+		}
 		slotsChangedSinceStartOfClick = false;
 		Inventory inventory = player.getInventory();
 		if (clickType == ClickType.QUICK_CRAFT) {
@@ -1301,10 +1308,6 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				}
 
 				Slot slot6 = getSlot(slotId);
-				if (!slot6.mayPickup(player)) {
-					return;
-				}
-
 				if (isStorageInventorySlot(slotId)) {
 					quickMoveStack(this.player, slotId).copy();
 				} else {
@@ -1484,7 +1487,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			return false;
 		}
 
-		return super.canTakeItemForPickAll(pStack, slot);
+		return super.canTakeItemForPickAll(pStack, slot) && getSlotUpgradeContainer(slot).map(c -> c.allowsPickupAll(slot)).orElse(true);
 	}
 
 	@Override
@@ -1755,6 +1758,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			return;
 		}
 
+		refreshUpgradeRecipeResults();
 		synchronizeCarriedToRemote();
 		broadcastChangesIn(lastUpgradeSlots, remoteUpgradeSlots, upgradeSlots, getFirstUpgradeSlot());
 		broadcastChangesIn(lastSlots, remoteSlots, slots, 0);
@@ -1770,6 +1774,12 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		}
 
 		initialBroadcast = false;
+	}
+
+	private void refreshUpgradeRecipeResults() {
+		if (!isClientSide()) {
+			upgradeContainers.values().forEach(UpgradeContainerBase::refreshRecipeResult);
+		}
 	}
 
 	public Optional<ItemStack> getVisibleStorageItem() {

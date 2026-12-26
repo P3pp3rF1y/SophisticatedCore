@@ -65,6 +65,11 @@ public class StonecutterUpgradeContainer extends UpgradeContainerBase<Stonecutte
 	}
 
 	@Override
+	public void refreshRecipeResult() {
+		recipeContainer.refreshRecipeResult();
+	}
+
+	@Override
 	public boolean mergeIntoStorageFirst(Slot slot) {
 		return recipeContainer.isNotResultSlot(slot) || shouldShiftClickIntoStorage();
 	}
