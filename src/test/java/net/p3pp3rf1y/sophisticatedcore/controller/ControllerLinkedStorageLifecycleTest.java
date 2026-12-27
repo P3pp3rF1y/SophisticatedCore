@@ -23,6 +23,8 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 
 import javax.annotation.Nullable;
@@ -32,8 +34,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -94,6 +98,71 @@ class ControllerLinkedStorageLifecycleTest {
 		assertEquals(10, controller.getSlots());
 		verify(wrapper, times(2)).registerOnInventoryInputOutputHandlerRefreshListener(any());
 		verify(resizedInventory).registerTrackingListeners(any(), any(), any(), any());
+	}
+
+	@ParameterizedTest
+	@MethodSource
+	void extractItemConservesItemsAcrossStorages(ExtractionCase extraction) {
+		TestController controller = new TestController();
+		ServerLevel level = mock(ServerLevel.class);
+		controller.setLevel(level);
+		ItemStack request = new ItemStack(Items.COBBLESTONE, 64);
+		List<AtomicInteger> stock = extraction.initialCounts().stream().map(AtomicInteger::new).toList();
+		List<BlockPos> positions = List.of(FIRST, SECOND, new BlockPos(-1, 0, 0)).subList(0, stock.size());
+		controller.loadAdditional(savedStandaloneStorages(positions), REGISTRIES);
+
+		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
+			for (int i = 0; i < positions.size(); i++) {
+				BlockPos pos = positions.get(i);
+				IControllableStorage storage = extractionStorage(pos, request, stock.get(i));
+				world.when(() -> WorldHelper.getLoadedBlockEntity(level, pos, IControllableStorage.class)).thenReturn(Optional.of(storage));
+			}
+			controller.onLoad();
+
+			ItemStack extracted = controller.extractItem(request, false);
+
+			assertSame(Items.COBBLESTONE, extracted.getItem());
+			assertEquals(extraction.extractedCount(), extracted.getCount());
+			assertSame(Items.COBBLESTONE, request.getItem());
+			assertEquals(64, request.getCount(), "extraction must not change the request");
+			assertEquals(extraction.remainingCounts(), stock.stream().map(AtomicInteger::get).toList());
+		}
+	}
+
+	private static Stream<ExtractionCase> extractItemConservesItemsAcrossStorages() {
+		return Stream.of(new ExtractionCase(List.of(40, 64), 64, List.of(0, 40)), new ExtractionCase(List.of(40, 24), 64, List.of(0, 0)),
+				new ExtractionCase(List.of(10, 20), 30, List.of(0, 0)), new ExtractionCase(List.of(16, 24, 40), 64, List.of(0, 0, 16)));
+	}
+
+	private record ExtractionCase(List<Integer> initialCounts, int extractedCount, List<Integer> remainingCounts) {
+	}
+
+	@Test
+	void extractItemSimulatesAcrossStoragesWithoutChangingStockOrRequest() {
+		TestController controller = new TestController();
+		ServerLevel level = mock(ServerLevel.class);
+		controller.setLevel(level);
+		ItemStack request = new ItemStack(Items.COBBLESTONE, 64);
+		AtomicInteger firstStock = new AtomicInteger(40);
+		AtomicInteger secondStock = new AtomicInteger(64);
+		IControllableStorage first = extractionStorage(FIRST, request, firstStock);
+		IControllableStorage second = extractionStorage(SECOND, request, secondStock);
+		controller.loadAdditional(savedStandaloneStorages(List.of(FIRST, SECOND)), REGISTRIES);
+
+		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(first));
+			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(second));
+			controller.onLoad();
+
+			ItemStack simulated = controller.extractItem(request, true);
+
+			assertSame(Items.COBBLESTONE, simulated.getItem());
+			assertEquals(64, simulated.getCount());
+			assertEquals(40, firstStock.get());
+			assertEquals(64, secondStock.get());
+			assertSame(Items.COBBLESTONE, request.getItem());
+			assertEquals(64, request.getCount());
+		}
 	}
 
 	@Test
@@ -715,6 +784,22 @@ class ControllerLinkedStorageLifecycleTest {
 	private record TrackingListeners(Consumer<ItemStackKey> addStack, Consumer<ItemStackKey> removeStack, Runnable addEmpty, Runnable removeEmpty) {
 	}
 
+	private static IControllableStorage extractionStorage(BlockPos pos, ItemStack stack, AtomicInteger stock) {
+		IControllableStorage storage = storage(pos, null, 1);
+		ITrackedContentsItemHandler inventory = storage.getStorageWrapper().getInventoryForInputOutput();
+		when(inventory.getTrackedStacks()).thenReturn(Set.of(ItemStackKey.of(stack)));
+		when(inventory.extractItem(any(ItemStack.class), anyBoolean())).thenAnswer(invocation -> {
+			ItemStack requested = invocation.getArgument(0);
+			boolean simulate = invocation.getArgument(1);
+			int extracted = requested.getItem() == stack.getItem() ? Math.min(stock.get(), requested.getCount()) : 0;
+			if (!simulate) {
+				stock.addAndGet(-extracted);
+			}
+			return requested.copyWithCount(extracted);
+		});
+		return storage;
+	}
+
 	private static IControllableStorage storage(BlockPos pos, @Nullable UUID group, int slots) {
 		IControllableStorage storage = mock(IControllableStorage.class);
 		IStorageWrapper wrapper = mock(IStorageWrapper.class);
@@ -758,6 +843,20 @@ class ControllerLinkedStorageLifecycleTest {
 		indexes.add(IntTag.valueOf(slots));
 		tag.put("baseIndexes", indexes);
 		tag.putInt("totalSlots", slots);
+		return tag;
+	}
+
+	private static CompoundTag savedStandaloneStorages(List<BlockPos> positions) {
+		CompoundTag tag = new CompoundTag();
+		ListTag keys = new ListTag();
+		ListTag indexes = new ListTag();
+		for (int i = 0; i < positions.size(); i++) {
+			keys.add(new ControllerStorageKey(positions.get(i), null).save());
+			indexes.add(IntTag.valueOf(i + 1));
+		}
+		tag.put("storageKeys", keys);
+		tag.put("baseIndexes", indexes);
+		tag.putInt("totalSlots", positions.size());
 		return tag;
 	}
 
