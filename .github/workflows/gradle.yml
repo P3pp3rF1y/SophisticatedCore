@@ -7,6 +7,11 @@ on:
         description: Optional git commit range for release changelog generation, e.g. abc123^..def456
         required: false
         type: string
+      validation_only:
+        description: Build and check code quality without publishing, package cleanup, or Discord notifications
+        required: false
+        type: boolean
+        default: true
   push:
 
 jobs:
@@ -17,4 +22,5 @@ jobs:
     uses: P3pp3rF1y/MultiWorkspace/.github/workflows/mod-build-template.yml@26.1
     with:
       changelog_range: ${{ inputs.changelog_range || '' }}
+      validation_only: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_only }}
     secrets: inherit
