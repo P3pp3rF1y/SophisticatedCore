@@ -15,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.config.ModConfig;
@@ -27,7 +28,9 @@ import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.controller.IControllableStorage;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
+import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.util.CapabilityHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
@@ -56,6 +59,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 class PumpUpgradeWrapperTest {
 	@BeforeAll
@@ -176,6 +180,45 @@ class PumpUpgradeWrapperTest {
 			world.verify(() -> WorldHelper.playerMayInteract(any(Player.class), eq(level), any(BlockPos.class)), never());
 			world.verify(() -> WorldHelper.getBlockEntity(level, pumpPos.offset(Direction.NORTH.getUnitVec3i())));
 		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({"true", "false"})
+	void tickSkipsOwnStorageAndTransfersWithTheNextNeighbor(boolean input) throws ReflectiveOperationException {
+		UUID contentsUuid = UUID.randomUUID();
+		FluidStacksResourceHandler storageTank = new FluidStacksResourceHandler(1, 4000);
+		FluidStacksResourceHandler neighborTank = new FluidStacksResourceHandler(1, 4000);
+		try (Transaction tx = Transaction.openRoot()) {
+			storageTank.insert(FluidResource.of(Fluids.WATER), 1000, tx);
+			neighborTank.insert(FluidResource.of(Fluids.WATER), 1000, tx);
+			tx.commit();
+		}
+		IStorageWrapper storage = mock(IStorageWrapper.class);
+		InventoryHandler inventoryHandler = mock(InventoryHandler.class);
+		when(inventoryHandler.getStackSizeMultiplier()).thenReturn(1D);
+		when(storage.getInventoryHandler()).thenReturn(inventoryHandler);
+		when(storage.getContentsUuid()).thenReturn(Optional.of(contentsUuid));
+		when(storage.getFluidHandler()).thenReturn(Optional.of(mock(IStorageFluidHandler.class, delegatesTo(storageTank))));
+		PumpUpgradeWrapper wrapper = createWrapper(storage, false, input);
+		BlockEntity ownSegment = mock(BlockEntity.class, withSettings().extraInterfaces(IControllableStorage.class));
+		when(((IControllableStorage) ownSegment).getStorageWrapper()).thenReturn(storage);
+		BlockEntity neighbor = mock(BlockEntity.class);
+		Level level = mock(Level.class);
+
+		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class);
+				MockedStatic<CapabilityHelper> capabilities = mockStatic(CapabilityHelper.class)) {
+			world.when(() -> WorldHelper.getBlockEntity(eq(level), any(BlockPos.class))).thenReturn(Optional.empty());
+			world.when(() -> WorldHelper.getBlockEntity(level, BlockPos.ZERO.above())).thenReturn(Optional.of(ownSegment));
+			world.when(() -> WorldHelper.getBlockEntity(level, BlockPos.ZERO.north())).thenReturn(Optional.of(neighbor));
+			capabilities.when(() -> CapabilityHelper.getFromFluidHandler(any(BlockEntity.class), any(Direction.class), any(), any()))
+					.thenAnswer(invocation -> invocation.<Function<ResourceHandler<FluidResource>, ?>>getArgument(2)
+							.apply(invocation.getArgument(0) == ownSegment ? storageTank : neighborTank));
+
+			wrapper.tick(null, level, BlockPos.ZERO);
+		}
+
+		assertEquals(input ? 2000 : 0, storageTank.getAmountAsInt(0));
+		assertEquals(input ? 0 : 2000, neighborTank.getAmountAsInt(0));
 	}
 
 	private static PumpUpgradeWrapper createWrapper() throws ReflectiveOperationException {
