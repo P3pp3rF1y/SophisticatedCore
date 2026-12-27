@@ -1320,7 +1320,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements I
 
 			IItemHandlerModifiable handler = getHandlerFromIndex(idx);
 			if (handler instanceof IItemHandlerSimpleExtractor simpleExtractor) {
-				ItemStack extracted = simpleExtractor.extractItem(stack, simulate);
+				ItemStack extracted = simpleExtractor.extractItem(remaining, simulate);
 				if (extracted.getCount() > 0) {
 					remaining = stack.copyWithCount(remaining.getCount() - extracted.getCount());
 				}
