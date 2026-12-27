@@ -1041,10 +1041,24 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements I
 			refreshingAfterInvalidSlots = true;
 			SophisticatedCore.LOGGER.debug("Refreshing controller at {} after {} invalid slot incidents were logged", () -> getBlockPos().toShortString(),
 					() -> invalidSlotIncidentCount);
-			refreshConnectedStoragesAfterRepeatedInvalidSlots();
-			invalidSlotIncidentCount = 0;
-			refreshingAfterInvalidSlots = false;
+			try {
+				refreshConnectedStoragesAfterRepeatedInvalidSlots();
+			} finally {
+				invalidSlotIncidentCount = 0;
+				refreshingAfterInvalidSlots = false;
+			}
+			setChanged();
+			WorldHelper.notifyBlockEntityUpdate(this);
 		}
+	}
+
+	@Override
+	public void setChanged() {
+		if (refreshingAfterInvalidSlots) {
+			// every call notifies neighbors, so only do it once when the whole refresh is done
+			return;
+		}
+		super.setChanged();
 	}
 
 	private void refreshConnectedStoragesAfterRepeatedInvalidSlots() {
@@ -1052,8 +1066,6 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements I
 		clearControllerStateForRefresh();
 		searchAndAddBoundables();
 		rebuildLinkedBlockConnections();
-		setChanged();
-		WorldHelper.notifyBlockEntityUpdate(this);
 	}
 
 	private void unregisterCurrentConnections() {
