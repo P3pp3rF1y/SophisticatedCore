@@ -1114,10 +1114,24 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 			refreshingAfterInvalidSlots = true;
 			SophisticatedCore.LOGGER.debug("Refreshing controller at {} after {} invalid slot incidents were logged", () -> getBlockPos().toShortString(),
 					() -> invalidSlotIncidentCount);
-			refreshConnectedStoragesAfterRepeatedInvalidSlots();
-			invalidSlotIncidentCount = 0;
-			refreshingAfterInvalidSlots = false;
+			try {
+				refreshConnectedStoragesAfterRepeatedInvalidSlots();
+			} finally {
+				invalidSlotIncidentCount = 0;
+				refreshingAfterInvalidSlots = false;
+			}
+			setChanged();
+			WorldHelper.notifyBlockUpdate(this);
 		}
+	}
+
+	@Override
+	public void setChanged() {
+		if (refreshingAfterInvalidSlots) {
+			// every call notifies neighbors, so only do it once when the whole refresh is done
+			return;
+		}
+		super.setChanged();
 	}
 
 	private void refreshConnectedStoragesAfterRepeatedInvalidSlots() {
@@ -1125,8 +1139,6 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		clearControllerStateForRefresh();
 		searchAndAddBoundables();
 		rebuildLinkedBlockConnections();
-		setChanged();
-		WorldHelper.notifyBlockUpdate(this);
 	}
 
 	private void unregisterCurrentConnections() {
