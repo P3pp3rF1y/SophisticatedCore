@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.controller.IControllableStorage;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
@@ -106,7 +108,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 				continue;
 			}
 
-			boolean successful = WorldHelper.getBlockEntity(level, offsetPos)
+			boolean successful = WorldHelper.getBlockEntity(level, offsetPos).filter(be -> !hasSameContents(be))
 					.map(be -> CapabilityHelper.<Boolean>getFromFluidHandler(be, dir.getOpposite(), fluidHandler -> {
 						if (isInput()) {
 							return tryFluidTransfer(fluidHandler, storageFluidHandler, getMaxInOut());
@@ -120,6 +122,12 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		}
 
 		return Optional.empty();
+	}
+
+	private boolean hasSameContents(BlockEntity be) {
+		// multiblock storages like stacked tanks expose the same contents from every block
+		return be instanceof IControllableStorage storage
+				&& storageWrapper.getContentsUuid().filter(uuid -> storage.getStorageWrapper().getContentsUuid().filter(uuid::equals).isPresent()).isPresent();
 	}
 
 	private int getMaxInOut() {
