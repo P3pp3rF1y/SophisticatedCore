@@ -1,10 +1,14 @@
 {
+  "itemGroup.sophisticatedcore": "精妙核心",
   "item.sophisticatedcore.xp_bucket": "经验桶",
   "item.sophisticatedcore.stack_upgrade_conversion.tooltip": "右键点击已安装的堆叠升级，将其转换",
   "item.sophisticatedcore.storage.tooltip.right_click_to_add_to_storage": "右击添加",
   "item.sophisticatedcore.storage.tooltip.stack_multiplier": "堆叠倍数：%s",
   "item.sophisticatedcore.storage.tooltip.energy": "%s FE",
   "item.sophisticatedcore.storage.tooltip.fluid": "%s mB %s",
+  "item.sophisticatedcore.storage.tooltip.fluid_xp": "%s 级%s",
+  "item.sophisticatedcore.storage.tooltip.fluid_with_capacity": "%s / %s mB %s",
+  "item.sophisticatedcore.storage.tooltip.fluid_xp_with_capacity": "%s / %s 级%s",
   "item.sophisticatedcore.storage.tooltip.fluid_empty": "空罐",
   "item.sophisticatedcore.storage.tooltip.upgrades": "升级",
   "item.sophisticatedcore.storage.tooltip.inventory": "物品",
@@ -302,5 +306,7 @@
   "tooltip.sophisticatedcore.linked_storage.primary": "主链接",
   "tooltip.sophisticatedcore.linked_storage.secondary": "已链接",
   "tooltip.sophisticatedcore.linked_storage.primary_named": "%s（%s）",
-  "tooltip.sophisticatedcore.linked_storage.secondary_named": "%s（%s）"
+  "tooltip.sophisticatedcore.linked_storage.secondary_named": "%s（%s）",
+  "sophisticatedcore.configuration.disabledItems": "已禁用的模组物品",
+  "sophisticatedcore.configuration.disabledItems.tooltip": "列出要在配方中禁用，并从创造模式物品栏中隐藏的物品注册名。未列出的物品保持启用。\n示例：sophisticatedbackpacks:smelting_upgrade"
 }
