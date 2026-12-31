@@ -204,6 +204,39 @@ class ControllerLinkedStorageLifecycleTest {
 	}
 
 	@Test
+	void refreshAfterInvalidSlotsMarksControllerChangedOnlyOnce() {
+		TestController controller = new TestController();
+		ServerLevel level = mock(ServerLevel.class);
+		controller.setLevel(level);
+		List<BlockPos> positions = List.of(FIRST, SECOND, new BlockPos(-1, 0, 0), new BlockPos(0, 0, -1));
+		int slotsAfterRefresh;
+
+		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
+			for (BlockPos pos : positions) {
+				IControllableStorage storage = storage(pos, null, 4);
+				when(storage.canBeConnected()).thenReturn(true);
+				when(storage.hasStorageData()).thenReturn(true);
+				world.when(() -> WorldHelper.getLoadedBlockEntity(level, pos, IControllerBoundable.class)).thenReturn(Optional.of(storage));
+				world.when(() -> WorldHelper.getLoadedBlockEntity(level, pos, IControllableStorage.class)).thenReturn(Optional.of(storage));
+				world.when(() -> WorldHelper.isChunkLoaded(level, pos)).thenReturn(true);
+				controller.addStorage(pos);
+				ITrackedContentsItemHandler inventory = storage.getStorageWrapper().getInventoryForInputOutput();
+				when(inventory.getSlots()).thenReturn(1);
+			}
+			clearInvocations(level);
+
+			when(level.getGameTime()).thenReturn(100L);
+			controller.getStackInSlot(3);
+			when(level.getGameTime()).thenReturn(200L);
+			controller.getStackInSlot(3);
+			slotsAfterRefresh = controller.getSlots();
+		}
+
+		assertEquals(positions.size(), slotsAfterRefresh);
+		verify(level, times(1)).blockEntityChanged(BlockPos.ZERO);
+	}
+
+	@Test
 	void getStackInSlotUsesFirstLoadedGroupMemberWhenAllLoadedMembersAreLocked() {
 		TestController controller = new TestController();
 		ServerLevel level = mock(ServerLevel.class);
